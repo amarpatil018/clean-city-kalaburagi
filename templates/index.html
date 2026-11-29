@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clean City | Kalaburagi</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="logo">CLEAN <span>CITY.</span></div>
+        <nav>
+            <a href="/">Home</a>
+            <a href="#about">About</a>
+            <a href="#issues">Issues</a>
+            <a href="#contact">Contact</a>
+        </nav>
+        <a href="#issues" class="nav-button">Report an Issue</a>
+    </header>
+
+    <section class="hero">
+        <div class="hero-content">
+            <p class="tagline">A BETTER KALABURAGI STARTS WITH US</p>
+            <h1>Let's Make Our<br><span>City Cleaner.</span></h1>
+            <p class="description">
+                Help us build a cleaner, greener and smarter Kalaburagi.
+                Report civic issues and become part of the change.
+            </p>
+            <a href="#issues" class="primary-button">Report a Problem →</a>
+        </div>
+    </section>
+
+    <section class="issues" id="issues">
+        <p class="section-tag">YOUR CITY, YOUR RESPONSIBILITY</p>
+        <h2>What Would You Like to Report?</h2>
+        <p class="section-description">
+            Select an issue category to help improve our city.
+        </p>
+
+        <div class="issue-grid">
+            <div class="issue-card">
+                <div class="issue-icon">🛣️</div>
+                <h3>Potholes</h3>
+                <p>Report damaged roads and potholes.</p>
+            </div>
+
+            <div class="issue-card">
+                <div class="issue-icon">💡</div>
+                <h3>Streetlights</h3>
+                <p>Report streetlights that are not working.</p>
+            </div>
+
+            <div class="issue-card">
+                <div class="issue-icon">🗑️</div>
+                <h3>Garbage</h3>
+                <p>Report garbage dumping and waste issues.</p>
+            </div>
+
+            <div class="issue-card">
+                <div class="issue-icon">💧</div>
+                <h3>Water Leakage</h3>
+                <p>Report water leakage and supply problems.</p>
+            </div>
+
+            <div class="issue-card">
+                <div class="issue-icon">🚧</div>
+                <h3>Damaged Roads</h3>
+                <p>Help us identify damaged road sections.</p>
+            </div>
+
+            <div class="issue-card">
+                <div class="issue-icon">🌧️</div>
+                <h3>Waterlogging</h3>
+                <p>Report areas affected by waterlogging.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="about" id="about">
+        <h2>Small Actions. Big Changes.</h2>
+        <p>
+            Clean City is a civic issue reporting platform designed
+            to connect citizens with city administration and help
+            make Kalaburagi a better place to live.
+        </p>
+    </section>
+
+    <footer id="contact">
+        <h2>CLEAN CITY – KALABURAGI</h2>
+        <p>Building a cleaner city together.</p>
+        <p>© 2026 Clean City. All rights reserved.</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

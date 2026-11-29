@@ -1,0 +1,254 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    background: #f7faf7;
+    color: #183b2a;
+}
+
+/* NAVIGATION */
+
+.navbar {
+    height: 80px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: white;
+    box-shadow: 0 2px 15px rgba(0,0,0,0.05);
+}
+
+.logo {
+    font-size: 25px;
+    font-weight: 800;
+    color: #173b2a;
+}
+
+.logo span {
+    color: #52a36b;
+}
+
+nav {
+    display: flex;
+    gap: 30px;
+}
+
+nav a {
+    text-decoration: none;
+    color: #385443;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+nav a:hover {
+    color: #52a36b;
+}
+
+.nav-button,
+.primary-button {
+    text-decoration: none;
+    background: #1e5838;
+    color: white;
+    padding: 13px 22px;
+    border-radius: 7px;
+    font-weight: 600;
+    display: inline-block;
+    transition: 0.3s;
+}
+
+.nav-button:hover,
+.primary-button:hover {
+    background: #398653;
+    transform: translateY(-2px);
+}
+
+/* HERO SECTION */
+
+.hero {
+    min-height: 570px;
+    display: flex;
+    align-items: center;
+    padding: 70px 10%;
+    background: linear-gradient(110deg, #e8f4e9, #f7faf7);
+}
+
+.hero-content {
+    max-width: 650px;
+}
+
+.tagline,
+.section-tag {
+    color: #398653;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+}
+
+.hero h1 {
+    font-size: clamp(42px, 6vw, 68px);
+    line-height: 1.12;
+    margin-bottom: 22px;
+    color: #173b2a;
+}
+
+.hero h1 span {
+    color: #52a36b;
+}
+
+.description {
+    font-size: 17px;
+    line-height: 1.8;
+    color: #617568;
+    margin-bottom: 30px;
+    max-width: 550px;
+}
+
+/* ISSUE SECTION */
+
+.issues {
+    padding: 85px 8%;
+    text-align: center;
+}
+
+.issues h2,
+.about h2 {
+    font-size: 34px;
+    margin-bottom: 15px;
+    color: #173b2a;
+}
+
+.section-description {
+    color: #718077;
+    margin-bottom: 45px;
+    font-size: 16px;
+}
+
+.issue-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+    max-width: 1100px;
+    margin: auto;
+}
+
+.issue-card {
+    background: white;
+    padding: 35px 25px;
+    border-radius: 14px;
+    border: 1px solid #e6eee7;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.04);
+    transition: 0.3s;
+}
+
+.issue-card:hover {
+    transform: translateY(-7px);
+    box-shadow: 0 12px 25px rgba(0,0,0,0.08);
+}
+
+.issue-icon {
+    font-size: 40px;
+    margin-bottom: 18px;
+}
+
+.issue-card h3 {
+    font-size: 20px;
+    margin-bottom: 12px;
+    color: #245638;
+}
+
+.issue-card p {
+    color: #718077;
+    line-height: 1.6;
+}
+
+/* ABOUT SECTION */
+
+.about {
+    background: #e8f3e9;
+    padding: 75px 10%;
+    text-align: center;
+}
+
+.about p {
+    max-width: 750px;
+    margin: 20px auto 0;
+    line-height: 1.9;
+    color: #617568;
+    font-size: 17px;
+}
+
+/* FOOTER */
+
+footer {
+    background: #173b2a;
+    color: white;
+    text-align: center;
+    padding: 40px 20px;
+}
+
+footer h2 {
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+}
+
+footer p {
+    color: #c5d8ca;
+    margin-top: 10px;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 850px) {
+    .navbar {
+        padding: 20px 5%;
+        height: auto;
+        flex-wrap: wrap;
+        gap: 18px;
+    }
+
+    nav {
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .issue-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .hero {
+        padding: 65px 7%;
+    }
+}
+
+@media (max-width: 550px) {
+    .issue-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .navbar {
+        flex-direction: column;
+    }
+
+    nav {
+        justify-content: center;
+    }
+
+    .hero h1 {
+        font-size: 42px;
+    }
+
+    .issues h2,
+    .about h2 {
+        font-size: 27px;
+    }
+}
