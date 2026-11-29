@@ -4,46 +4,104 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Clean City | Kalaburagi</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body>
 
+    <!-- NAVIGATION BAR -->
     <header class="navbar">
-        <div class="logo">CLEAN <span>CITY.</span></div>
+
+        <div class="logo">
+            CLEAN <span>CITY</span>
+            <small>KALABURAGI</small>
+        </div>
+
         <nav>
-            <a href="/">Home</a>
+            <a href="{{ url_for('home') }}">Home</a>
             <a href="#about">About</a>
-            <a href="#issues">Issues</a>
-            <a href="#contact">Contact</a>
+
+            {% if session.get('user_id') %}
+
+                <a href="{{ url_for('report') }}">Report an Issue</a>
+
+                <span class="welcome-user">
+                    Welcome, {{ session.get('user_name') }}
+                </span>
+
+                <a href="{{ url_for('logout') }}" class="nav-btn">
+                    Logout
+                </a>
+
+            {% else %}
+
+                <a href="{{ url_for('login') }}">Login</a>
+
+                <a href="{{ url_for('register') }}" class="nav-btn">
+                    Register
+                </a>
+
+            {% endif %}
         </nav>
-        <a href="#issues" class="nav-button">Report an Issue</a>
+
     </header>
 
+
+    <!-- HERO SECTION -->
     <section class="hero">
+
         <div class="hero-content">
-            <p class="tagline">A BETTER KALABURAGI STARTS WITH US</p>
-            <h1>Let's Make Our<br><span>City Cleaner.</span></h1>
-            <p class="description">
-                Help us build a cleaner, greener and smarter Kalaburagi.
-                Report civic issues and become part of the change.
+
+            <p class="hero-tag">A STEP TOWARDS A BETTER CITY</p>
+
+            <h1>
+                Let's Make<br>
+                <span>Kalaburagi</span><br>
+                Cleaner & Greener
+            </h1>
+
+            <p>
+                Your city, your responsibility.
+                Report civic issues and help us build
+                a cleaner, safer and smarter Kalaburagi.
             </p>
-            <a href="#issues" class="primary-button">Report a Problem →</a>
+
+            <a href="{{ url_for('report') if session.get('user_id') else url_for('login') }}"
+               class="hero-btn">
+                Report an Issue
+            </a>
+
         </div>
+
     </section>
 
+
+    <!-- ISSUE CATEGORIES -->
     <section class="issues" id="issues">
-        <p class="section-tag">YOUR CITY, YOUR RESPONSIBILITY</p>
-        <h2>What Would You Like to Report?</h2>
-        <p class="section-description">
-            Select an issue category to help improve our city.
-        </p>
+
+        <div class="section-heading">
+
+            <p>HELP US IMPROVE OUR CITY</p>
+
+            <h2>What Issue Did You Find?</h2>
+
+            <span>
+                Select an issue and report it to the concerned authorities.
+            </span>
+
+        </div>
+
 
         <div class="issue-grid">
+
             <div class="issue-card">
                 <div class="issue-icon">🛣️</div>
                 <h3>Potholes</h3>
-                <p>Report damaged roads and potholes.</p>
+                <p>Report damaged roads and dangerous potholes.</p>
             </div>
 
             <div class="issue-card">
@@ -55,44 +113,94 @@
             <div class="issue-card">
                 <div class="issue-icon">🗑️</div>
                 <h3>Garbage</h3>
-                <p>Report garbage dumping and waste issues.</p>
+                <p>Report garbage dumping and waste problems.</p>
             </div>
 
             <div class="issue-card">
-                <div class="issue-icon">💧</div>
+                <div class="issue-icon">🚰</div>
                 <h3>Water Leakage</h3>
-                <p>Report water leakage and supply problems.</p>
+                <p>Report leaking pipes and water wastage.</p>
             </div>
 
             <div class="issue-card">
                 <div class="issue-icon">🚧</div>
                 <h3>Damaged Roads</h3>
-                <p>Help us identify damaged road sections.</p>
+                <p>Inform authorities about damaged roads.</p>
             </div>
 
             <div class="issue-card">
                 <div class="issue-icon">🌧️</div>
                 <h3>Waterlogging</h3>
-                <p>Report areas affected by waterlogging.</p>
+                <p>Report water accumulation in public areas.</p>
             </div>
+
         </div>
+
+        <div class="issue-action">
+            <a href="{{ url_for('report') if session.get('user_id') else url_for('login') }}"
+               class="hero-btn">
+                Report a Problem
+            </a>
+        </div>
+
     </section>
 
+
+    <!-- ABOUT SECTION -->
     <section class="about" id="about">
-        <h2>Small Actions. Big Changes.</h2>
-        <p>
-            Clean City is a civic issue reporting platform designed
-            to connect citizens with city administration and help
-            make Kalaburagi a better place to live.
-        </p>
+
+        <div class="about-content">
+
+            <p class="about-tag">ABOUT OUR INITIATIVE</p>
+
+            <h2>Building a Better Kalaburagi Together</h2>
+
+            <p>
+                Clean City is a civic issue reporting platform
+                designed to connect citizens with local authorities.
+                Citizens can report problems such as potholes,
+                garbage dumping, damaged roads and water leakage.
+            </p>
+
+            <p>
+                Our goal is to make civic problem reporting easier,
+                improve transparency and contribute towards a
+                cleaner and smarter Kalaburagi.
+            </p>
+
+        </div>
+
     </section>
 
-    <footer id="contact">
-        <h2>CLEAN CITY – KALABURAGI</h2>
-        <p>Building a cleaner city together.</p>
-        <p>© 2026 Clean City. All rights reserved.</p>
+
+    <!-- CALL TO ACTION -->
+    <section class="cta">
+
+        <h2>Your Small Action Can Make a Big Difference.</h2>
+
+        <p>See a problem? Report it. Help make Kalaburagi better.</p>
+
+        <a href="{{ url_for('report') if session.get('user_id') else url_for('login') }}"
+           class="hero-btn">
+            Get Started
+        </a>
+
+    </section>
+
+
+    <!-- FOOTER -->
+    <footer class="footer">
+
+        <h3>CLEAN CITY – KALABURAGI</h3>
+
+        <p>Building a cleaner and smarter city together.</p>
+
+        <p>© 2026 Clean City Kalaburagi. All rights reserved.</p>
+
     </footer>
 
+
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
 </body>
 </html>

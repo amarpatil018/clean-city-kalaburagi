@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clean City | Admin Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="admin-page">
+
+    <header class="navbar">
+        <div class="logo">
+            CLEAN <span>CITY</span>
+            <small>KALABURAGI ADMIN</small>
+        </div>
+        <nav>
+            <a href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('logout') }}" class="nav-btn">Logout</a>
+        </nav>
+    </header>
+
+    <main class="admin-container">
+
+        <div class="admin-heading">
+            <p>ADMINISTRATION</p>
+            <h1>Complaint Dashboard</h1>
+            <span>Monitor and manage civic issues reported by citizens.</span>
+        </div>
+
+        <section class="dashboard-stats">
+            <div class="stat-card">
+                <h3>Total Complaints</h3>
+                <p>{{ total_complaints }}</p>
+            </div>
+            <div class="stat-card">
+                <h3>Pending</h3>
+                <p>{{ pending_complaints }}</p>
+            </div>
+            <div class="stat-card">
+                <h3>In Progress</h3>
+                <p>{{ progress_complaints }}</p>
+            </div>
+            <div class="stat-card">
+                <h3>Resolved</h3>
+                <p>{{ resolved_complaints }}</p>
+            </div>
+        </section>
+
+        <section class="complaints-section">
+            <h2>All Reported Issues</h2>
+
+            {% if complaints %}
+            <div class="complaint-list">
+
+                {% for complaint in complaints %}
+                <article class="complaint-card">
+
+                    <div class="complaint-info">
+                        <h3>{{ complaint.category }}</h3>
+                        <p>{{ complaint.description }}</p>
+
+                        <p><strong>Complaint ID:</strong> #{{ complaint.id }}</p>
+                        <p><strong>Citizen:</strong> {{ complaint.user_name }}</p>
+                        <p><strong>Location:</strong> {{ complaint.location }}</p>
+                        <p><strong>Date:</strong> {{ complaint.created_at }}</p>
+
+                        <p>
+                            <strong>Status:</strong>
+                            <span class="status-label">{{ complaint.status }}</span>
+                        </p>
+
+                        <form action="{{ url_for('update_status', complaint_id=complaint.id) }}"
+                              method="POST">
+
+                            <select name="status" required>
+                                <option value="Pending"
+                                    {% if complaint.status == 'Pending' %}selected{% endif %}>
+                                    Pending
+                                </option>
+
+                                <option value="In Progress"
+                                    {% if complaint.status == 'In Progress' %}selected{% endif %}>
+                                    In Progress
+                                </option>
+
+                                <option value="Resolved"
+                                    {% if complaint.status == 'Resolved' %}selected{% endif %}>
+                                    Resolved
+                                </option>
+                            </select>
+
+                            <button type="submit">Update Status</button>
+                        </form>
+                    </div>
+
+                    <div class="complaint-photo">
+                        <img src="{{ url_for('static', filename='uploads/' + complaint.photo) }}"
+                             alt="Complaint photograph">
+                    </div>
+
+                </article>
+                {% endfor %}
+
+            </div>
+            {% else %}
+                <p class="empty-message">No complaints have been submitted yet.</p>
+            {% endif %}
+        </section>
+
+    </main>
+
+</body>
+</html>
