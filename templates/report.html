@@ -1,0 +1,81 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report an Issue | Clean City</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1 class="auth-logo">CLEAN CITY</h1>
+            <p class="auth-subtitle">Report a problem in Kalaburagi</p>
+
+            <form action="{{ url_for('report') }}" method="POST"
+                  enctype="multipart/form-data">
+
+                <label>Issue Category</label>
+                <select name="category" required>
+                    <option value="">Select an issue</option>
+                    <option value="Pothole">Pothole</option>
+                    <option value="Streetlight">Streetlight not working</option>
+                    <option value="Garbage">Garbage dumping</option>
+                    <option value="Water Leakage">Water leakage</option>
+                    <option value="Damaged Road">Damaged road</option>
+                    <option value="Waterlogging">Waterlogging</option>
+                </select>
+
+                <label>Describe the Problem</label>
+                <textarea name="description" rows="4"
+                          placeholder="Explain the issue..." required></textarea>
+
+                <label>Upload Photograph</label>
+                <input type="file" name="photo"
+                       accept="image/*" required>
+
+                <label>Your Location</label>
+                <input type="text" id="location"
+                       name="location" placeholder="Your GPS location"
+                       readonly required>
+
+                <button type="button" onclick="getLocation()">
+                    Detect My Location
+                </button>
+
+                <button type="submit">Submit Complaint</button>
+            </form>
+
+            <p><a href="{{ url_for('home') }}">Back to Home</a></p>
+        </div>
+    </div>
+
+    <script>
+        function getLocation() {
+            const locationField = document.getElementById("location");
+
+            if (!navigator.geolocation) {
+                alert("Geolocation is not supported by your browser.");
+                return;
+            }
+
+            locationField.value = "Detecting location...";
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    locationField.value =
+                        position.coords.latitude + ", " +
+                        position.coords.longitude;
+                },
+                function(error) {
+                    locationField.value = "";
+                    alert("Could not detect location. Please allow location access.");
+                }
+            );
+        }
+    </script>
+
+</body>
+</html>
