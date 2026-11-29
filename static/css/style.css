@@ -1,9 +1,16 @@
 
+/* ==========================================
+   CLEAN CITY KALABURAGI
+   COMPLETE WEBSITE STYLESHEET
+========================================== */
+
+/* GLOBAL RESET */
+
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: 'Segoe UI', sans-serif;
+    font-family: "Segoe UI", Arial, sans-serif;
 }
 
 html {
@@ -13,17 +20,25 @@ html {
 body {
     background: #f7faf7;
     color: #183b2a;
+    line-height: 1.6;
 }
 
-/* NAVIGATION */
+a {
+    transition: color 0.25s ease, background 0.25s ease;
+}
+
+/* ==========================================
+   HOMEPAGE NAVIGATION
+========================================== */
 
 .navbar {
-    height: 80px;
+    min-height: 80px;
     padding: 0 7%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: white;
+    gap: 20px;
+    background: #ffffff;
     box-shadow: 0 2px 15px rgba(0,0,0,0.05);
 }
 
@@ -37,41 +52,47 @@ body {
     color: #52a36b;
 }
 
-nav {
+.navbar nav {
     display: flex;
+    align-items: center;
     gap: 30px;
+    flex-wrap: wrap;
 }
 
-nav a {
+.navbar nav a {
     text-decoration: none;
     color: #385443;
     font-weight: 600;
-    transition: 0.3s;
 }
 
-nav a:hover {
+.navbar nav a:hover {
     color: #52a36b;
 }
 
 .nav-button,
 .primary-button {
+    display: inline-block;
     text-decoration: none;
     background: #1e5838;
     color: white;
     padding: 13px 22px;
-    border-radius: 7px;
+    border-radius: 8px;
     font-weight: 600;
-    display: inline-block;
+    border: none;
+    cursor: pointer;
     transition: 0.3s;
 }
 
 .nav-button:hover,
 .primary-button:hover {
     background: #398653;
+    color: white;
     transform: translateY(-2px);
 }
 
-/* HERO SECTION */
+/* ==========================================
+   HOMEPAGE HERO
+========================================== */
 
 .hero {
     min-height: 570px;
@@ -113,7 +134,9 @@ nav a:hover {
     max-width: 550px;
 }
 
-/* ISSUE SECTION */
+/* ==========================================
+   HOMEPAGE ISSUE CARDS
+========================================== */
 
 .issues {
     padding: 85px 8%;
@@ -153,6 +176,7 @@ nav a:hover {
 .issue-card:hover {
     transform: translateY(-7px);
     box-shadow: 0 12px 25px rgba(0,0,0,0.08);
+    border-color: #b8d5bf;
 }
 
 .issue-icon {
@@ -171,7 +195,9 @@ nav a:hover {
     line-height: 1.6;
 }
 
-/* ABOUT SECTION */
+/* ==========================================
+   ABOUT SECTION
+========================================== */
 
 .about {
     background: #e8f3e9;
@@ -187,7 +213,9 @@ nav a:hover {
     font-size: 17px;
 }
 
-/* FOOTER */
+/* ==========================================
+   FOOTER
+========================================== */
 
 footer {
     background: #173b2a;
@@ -206,58 +234,13 @@ footer p {
     margin-top: 10px;
 }
 
-/* RESPONSIVE DESIGN */
-
-@media (max-width: 850px) {
-    .navbar {
-        padding: 20px 5%;
-        height: auto;
-        flex-wrap: wrap;
-        gap: 18px;
-    }
-
-    nav {
-        gap: 15px;
-        flex-wrap: wrap;
-    }
-
-    .issue-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .hero {
-        padding: 65px 7%;
-    }
-}
-
-@media (max-width: 550px) {
-    .issue-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .navbar {
-        flex-direction: column;
-    }
-
-    nav {
-        justify-content: center;
-    }
-
-    .hero h1 {
-        font-size: 42px;
-    }
-
-    .issues h2,
-    .about h2 {
-        font-size: 27px;
-    }
-}
-
-/* REGISTRATION AND LOGIN PAGES */
+/* ==========================================
+   LOGIN AND REGISTRATION
+========================================== */
 
 .auth-body {
     min-height: 100vh;
-    background: #eaf3eb;
+    background: linear-gradient(135deg, #eaf3eb, #f7faf7);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -272,8 +255,9 @@ footer p {
 .auth-card {
     background: white;
     padding: 40px;
-    border-radius: 16px;
-    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.08);
+    border-radius: 18px;
+    border: 1px solid #e3ece5;
+    box-shadow: 0 12px 35px rgba(23,59,42,0.08);
 }
 
 .auth-logo {
@@ -311,16 +295,19 @@ footer p {
 }
 
 .auth-card input {
+    display: block;
     width: 100%;
     padding: 13px;
     border: 1px solid #dce6dd;
-    border-radius: 7px;
+    border-radius: 8px;
     outline: none;
     font-size: 15px;
+    background: #fbfdfb;
 }
 
 .auth-card input:focus {
     border-color: #398653;
+    box-shadow: 0 0 0 3px rgba(57,134,83,0.10);
 }
 
 .auth-button {
@@ -330,10 +317,16 @@ footer p {
     color: white;
     padding: 14px;
     margin-top: 25px;
-    border-radius: 7px;
+    border-radius: 8px;
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;
+    transition: 0.3s;
+}
+
+.auth-button:hover {
+    background: #398653;
+    transform: translateY(-2px);
 }
 
 .auth-switch {
@@ -349,6 +342,11 @@ footer p {
     text-decoration: none;
 }
 
+.auth-switch a:hover,
+.back-home:hover {
+    color: #173b2a;
+}
+
 .back-home {
     display: block;
     text-align: center;
@@ -357,7 +355,7 @@ footer p {
 
 .message {
     padding: 12px;
-    border-radius: 7px;
+    border-radius: 8px;
     margin-bottom: 15px;
     font-size: 14px;
 }
@@ -372,191 +370,498 @@ footer p {
     color: #a52d2d;
 }
 
-@media (max-width: 500px) {
-    .auth-card {
-        padding: 28px 22px;
-    }
+/* ==========================================
+   REPORT FORM
+========================================== */
+
+.report-container {
+    width: 90%;
+    max-width: 750px;
+    margin: 45px auto;
 }
 
-/* =================================
-   CLEAN CITY ADMIN DASHBOARD
-================================= */
+.report-card {
+    background: white;
+    padding: 35px;
+    border: 1px solid #e3ece5;
+    border-radius: 16px;
+    box-shadow: 0 8px 25px rgba(23,59,42,0.06);
+}
+
+.report-card label {
+    display: block;
+    margin: 18px 0 8px;
+    font-weight: 600;
+    color: #294b36;
+}
+
+.report-card input,
+.report-card select,
+.report-card textarea {
+    display: block;
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid #dce6dd;
+    border-radius: 8px;
+    background: #fbfdfb;
+    color: #263b30;
+    font-size: 15px;
+    outline: none;
+}
+
+.report-card input:focus,
+.report-card select:focus,
+.report-card textarea:focus {
+    border-color: #398653;
+    box-shadow: 0 0 0 3px rgba(57,134,83,0.10);
+}
+
+.report-card textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
+.report-card button {
+    margin-top: 22px;
+}
+
+/* ==========================================
+   FORM BUTTONS AND DROPDOWNS
+   Scoped to avoid changing homepage layout
+========================================== */
+
+.auth-card button,
+.report-card button {
+    background: #1e5838;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 13px 20px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.auth-card button:hover,
+.report-card button:hover {
+    background: #398653;
+    transform: translateY(-2px);
+}
+
+.auth-card select,
+.report-card select {
+    appearance: auto;
+    cursor: pointer;
+}
+
+.report-card input[type="file"] {
+    padding: 10px;
+}
+
+.report-card input[type="file"]::file-selector-button {
+    background: #e8f3e9;
+    color: #173b2a;
+    border: none;
+    padding: 9px 13px;
+    border-radius: 6px;
+    margin-right: 10px;
+    cursor: pointer;
+}
+
+/* ==========================================
+   ADMIN DASHBOARD
+   Separate styles - do not affect homepage
+========================================== */
 
 .admin-page {
-    background: #f3f7f4;
     min-height: 100vh;
+    background: #f3f7f4;
+    color: #263b30;
 }
 
-.admin-container {
+.admin-page .admin-container {
     width: 90%;
     max-width: 1250px;
     margin: 40px auto;
 }
 
-.admin-heading {
+.admin-page .admin-heading {
     margin-bottom: 30px;
 }
 
-.admin-heading p {
+.admin-page .admin-heading .eyebrow {
     color: #23834c;
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 2px;
 }
 
-.admin-heading h1 {
+.admin-page .admin-heading h1 {
     color: #173b2a;
     font-size: 34px;
     margin: 8px 0;
 }
 
-.admin-heading span {
+.admin-page .admin-heading p {
     color: #718078;
 }
 
-/* Dashboard Statistics */
+/* ADMIN NAVIGATION */
 
-.dashboard-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+.admin-page .admin-navbar {
+    min-height: 78px;
+    padding: 15px 6%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 20px;
-    margin-bottom: 40px;
+    flex-wrap: wrap;
+    background: white;
+    box-shadow: 0 2px 15px rgba(0,0,0,0.05);
 }
 
-.stat-card {
+.admin-page .admin-logo {
+    color: #173b2a;
+    font-size: 23px;
+    font-weight: 800;
+}
+
+.admin-page .admin-logo span {
+    color: #52a36b;
+}
+
+.admin-page .admin-navbar nav {
+    display: flex;
+    align-items: center;
+    gap: 25px;
+    flex-wrap: wrap;
+}
+
+.admin-page .admin-navbar nav a {
+    text-decoration: none;
+    color: #385443;
+    font-weight: 600;
+}
+
+.admin-page .admin-navbar nav a:hover {
+    color: #52a36b;
+}
+
+.admin-page .admin-navbar nav .admin-logout {
+    background: #173b2a;
+    color: white;
+    padding: 10px 19px;
+    border-radius: 8px;
+}
+
+.admin-page .admin-navbar nav .admin-logout:hover {
+    background: #398653;
+    color: white;
+}
+
+/* ADMIN STATISTICS */
+
+.admin-page .dashboard-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 35px;
+}
+
+.admin-page .stat-card {
     background: white;
     padding: 25px;
     border-radius: 14px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e3ece5;
     border-left: 4px solid #23834c;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+    transition: 0.25s;
 }
 
-.stat-card h3 {
+.admin-page .stat-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 25px rgba(23,59,42,0.08);
+}
+
+.admin-page .stat-card h3 {
     color: #718078;
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
 }
 
-.stat-card p {
+.admin-page .stat-card p {
     color: #173b2a;
     font-size: 32px;
-    font-weight: 700;
+    font-weight: 800;
     margin-top: 12px;
 }
 
-/* Complaints Section */
+/* ADMIN MAP AND COMPLAINT SECTIONS */
 
-.complaints-section {
+.admin-page .map-section,
+.admin-page .complaints-section {
     background: white;
-    padding: 28px;
+    padding: 26px;
+    margin-bottom: 30px;
+    border: 1px solid #e3ece5;
     border-radius: 15px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.04);
 }
 
-.complaints-section h2 {
+.admin-page .map-section h2,
+.admin-page .complaints-section h2 {
     color: #173b2a;
-    margin-bottom: 25px;
+    margin-bottom: 12px;
 }
 
-.complaint-list {
+.admin-page .section-description {
+    color: #718078;
+    margin-bottom: 20px;
+}
+
+/* MAP */
+
+.admin-page #complaint-map {
+    width: 100%;
+    height: 430px;
+    border-radius: 12px;
+    z-index: 1;
+}
+
+/* COMPLAINT CARDS */
+
+.admin-page .complaint-list {
     display: flex;
     flex-direction: column;
     gap: 20px;
 }
 
-.complaint-card {
+.admin-page .complaint-card {
     display: grid;
-    grid-template-columns: 1fr 230px;
+    grid-template-columns: minmax(0, 1fr) 230px;
     gap: 25px;
     padding: 22px;
+    background: white;
     border: 1px solid #e5eee8;
     border-radius: 12px;
+    transition: 0.25s;
 }
 
-.complaint-info h3 {
+.admin-page .complaint-card:hover {
+    box-shadow: 0 8px 22px rgba(23,59,42,0.07);
+}
+
+.admin-page .complaint-info h3 {
     color: #23834c;
     font-size: 20px;
     margin-bottom: 10px;
 }
 
-.complaint-info p {
+.admin-page .complaint-info p {
     color: #65736a;
     margin: 8px 0;
-    line-height: 1.5;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
 }
 
-.complaint-info strong {
+.admin-page .complaint-info strong {
     color: #263b2e;
 }
 
-.complaint-photo img {
+.admin-page .complaint-photo img {
     width: 100%;
     height: 180px;
     object-fit: cover;
     border-radius: 10px;
 }
 
-.status-label {
+.admin-page .no-photo {
+    width: 100%;
+    min-height: 180px;
+    background: #edf4ee;
+    color: #718078;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+/* STATUS LABEL */
+
+.admin-page .status-label {
+    display: inline-block;
+    background: #e5f5e8;
+    color: #226438;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
     font-weight: 700;
-    color: #23834c;
 }
 
-.complaint-info select {
-    padding: 10px;
+/* STATUS UPDATE FORM */
+
+.admin-page .status-form {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+.admin-page .status-form select {
+    width: auto;
+    min-width: 155px;
+    padding: 11px 13px;
     border: 1px solid #d5e1d9;
-    border-radius: 7px;
-    margin-top: 12px;
+    border-radius: 8px;
+    background: #fbfdfb;
+    color: #263b30;
+    font-size: 14px;
+    cursor: pointer;
 }
 
-.complaint-info button {
+.admin-page .status-form button {
     background: #173b2a;
     color: white;
     padding: 11px 18px;
     border: none;
-    border-radius: 7px;
+    border-radius: 8px;
+    font-weight: 600;
     cursor: pointer;
-    margin-left: 8px;
+    transition: 0.25s;
 }
 
-.complaint-info button:hover {
-    background: #23834c;
+.admin-page .status-form button:hover {
+    background: #398653;
+    transform: translateY(-2px);
 }
 
-.empty-message {
+/* ADMIN MESSAGES */
+
+.admin-page .flash-message {
+    padding: 13px 17px;
+    margin-bottom: 18px;
+    border-radius: 9px;
+    background: #e5f5e8;
+    color: #226438;
+    border-left: 4px solid #398653;
+}
+
+.admin-page .empty-message {
     color: #718078;
     padding: 25px 0;
 }
 
-/* Mobile Responsive */
+/* ==========================================
+   RESPONSIVE DESIGN
+========================================== */
 
 @media (max-width: 850px) {
 
-    .dashboard-stats {
+    .navbar {
+        padding: 20px 5%;
+        height: auto;
+        flex-wrap: wrap;
+    }
+
+    .navbar nav {
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .issue-grid {
         grid-template-columns: repeat(2, 1fr);
     }
 
-    .complaint-card {
+    .hero {
+        padding: 65px 7%;
+    }
+
+    .admin-page .dashboard-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-page .complaint-card {
         grid-template-columns: 1fr;
     }
 
-    .complaint-photo img {
+    .admin-page .complaint-photo img {
         height: 220px;
     }
 }
 
-@media (max-width: 500px) {
+@media (max-width: 550px) {
 
-    .dashboard-stats {
+    .issue-grid {
         grid-template-columns: 1fr;
     }
 
-    .admin-heading h1 {
-        font-size: 26px;
+    .navbar {
+        flex-direction: column;
+        padding: 18px 5%;
     }
 
-    .complaints-section {
+    .navbar nav {
+        justify-content: center;
+    }
+
+    .hero h1 {
+        font-size: 42px;
+    }
+
+    .issues h2,
+    .about h2 {
+        font-size: 27px;
+    }
+
+    .auth-card {
+        padding: 28px 22px;
+    }
+
+    .report-container {
+        width: 94%;
+    }
+
+    .report-card {
+        padding: 22px;
+    }
+
+    .admin-page .admin-container {
+        width: 94%;
+        margin: 25px auto;
+    }
+
+    .admin-page .dashboard-stats {
+        gap: 10px;
+    }
+
+    .admin-page .stat-card {
         padding: 16px;
     }
+
+    .admin-page .stat-card p {
+        font-size: 25px;
+    }
+
+    .admin-page .admin-heading h1 {
+        font-size: 27px;
+    }
+
+    .admin-page .map-section,
+    .admin-page .complaints-section {
+        padding: 17px;
+    }
+
+    .admin-page #complaint-map {
+        height: 320px;
+    }
+
+    .admin-page .status-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .admin-page .status-form select {
+        width: 100%;
+    }
 }
-
-
