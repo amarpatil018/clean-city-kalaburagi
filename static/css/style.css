@@ -619,14 +619,39 @@ footer p {
 }
 
 /* MAP */
-/* MAP */
+
+.admin-page .map-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.admin-page .map-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-page .map-filters label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #263b30;
+}
+
+.admin-page .map-filters select {
+    padding: 8px 30px 8px 12px;
+    font-size: 14px;
+}
 
 .admin-page .map-legend {
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 18px;
     flex-wrap: wrap;
-    margin-bottom: 16px;
     font-size: 14px;
     font-weight: 600;
     color: #263b30;
