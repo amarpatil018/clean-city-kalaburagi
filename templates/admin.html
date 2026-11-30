@@ -8,311 +8,14 @@
 
     <title>Clean City | Admin Dashboard</title>
 
+    <!-- Main CSS -->
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
 
+    <!-- Leaflet CSS -->
     <link rel="stylesheet"
           href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
-    <style>
-        /* ADMIN DASHBOARD - SCOPED STYLES */
-
-        .admin-page {
-            margin: 0;
-            background: #f4f8f5;
-            color: #24392d;
-            font-family: "Segoe UI", Arial, sans-serif;
-        }
-
-        .admin-page .admin-navbar {
-            background: #ffffff;
-            padding: 18px 6%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 18px;
-            box-shadow: 0 3px 15px rgba(0,0,0,0.05);
-        }
-
-        .admin-page .admin-logo {
-            color: #173b2a;
-            font-size: 22px;
-            font-weight: 800;
-        }
-
-        .admin-page .admin-logo span {
-            color: #4c9d68;
-        }
-
-        .admin-page .admin-navbar nav {
-            display: flex;
-            align-items: center;
-            gap: 22px;
-            flex-wrap: wrap;
-        }
-
-        .admin-page .admin-navbar nav a {
-            color: #173b2a;
-            text-decoration: none;
-            font-weight: 600;
-        }
-
-        .admin-page .admin-navbar nav a:hover {
-            color: #4c9d68;
-        }
-
-        .admin-page .admin-logout {
-            background: #173b2a;
-            color: white !important;
-            padding: 10px 19px;
-            border-radius: 8px;
-        }
-
-        .admin-page .admin-container {
-            width: 90%;
-            max-width: 1250px;
-            margin: 40px auto;
-        }
-
-        .admin-page .admin-heading {
-            margin-bottom: 28px;
-        }
-
-        .admin-page .admin-heading .eyebrow {
-            color: #4c9d68;
-            font-size: 12px;
-            font-weight: 800;
-            letter-spacing: 2px;
-        }
-
-        .admin-page .admin-heading h1 {
-            color: #173b2a;
-            font-size: 34px;
-            margin: 8px 0;
-        }
-
-        .admin-page .admin-heading p {
-            color: #718078;
-            margin: 0;
-        }
-
-        /* STATISTICS */
-
-        .admin-page .dashboard-stats {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 18px;
-            margin-bottom: 30px;
-        }
-
-        .admin-page .stat-card {
-            background: white;
-            border: 1px solid #e0eae3;
-            border-radius: 14px;
-            padding: 23px;
-            box-shadow: 0 5px 18px rgba(23,59,42,0.04);
-        }
-
-        .admin-page .stat-card h3 {
-            font-size: 14px;
-            color: #718078;
-            font-weight: 600;
-            margin: 0;
-        }
-
-        .admin-page .stat-card p {
-            font-size: 32px;
-            color: #173b2a;
-            font-weight: 800;
-            margin: 12px 0 0;
-        }
-
-        /* MAP */
-
-        .admin-page .map-section,
-        .admin-page .complaints-section {
-            background: white;
-            border: 1px solid #e0eae3;
-            border-radius: 16px;
-            padding: 25px;
-            margin-bottom: 30px;
-            box-shadow: 0 5px 18px rgba(23,59,42,0.04);
-        }
-
-        .admin-page .map-section h2,
-        .admin-page .complaints-section h2 {
-            color: #173b2a;
-            margin: 0 0 9px;
-        }
-
-        .admin-page .section-description {
-            color: #718078;
-            margin: 0 0 20px;
-        }
-
-        #complaint-map {
-            width: 100%;
-            height: 430px;
-            border-radius: 12px;
-            z-index: 1;
-        }
-
-        /* COMPLAINT CARDS */
-
-        .admin-page .complaint-list {
-            display: grid;
-            gap: 18px;
-            margin-top: 22px;
-        }
-
-        .admin-page .complaint-card {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 240px;
-            gap: 22px;
-            padding: 20px;
-            border: 1px solid #e4ece6;
-            border-radius: 13px;
-            background: #ffffff;
-        }
-
-        .admin-page .complaint-info h3 {
-            color: #28794b;
-            margin: 0 0 12px;
-            font-size: 20px;
-        }
-
-        .admin-page .complaint-info p {
-            color: #68776e;
-            line-height: 1.6;
-            margin: 8px 0;
-            overflow-wrap: anywhere;
-        }
-
-        .admin-page .complaint-info strong {
-            color: #263b30;
-        }
-
-        .admin-page .status-label {
-            display: inline-block;
-            background: #e8f3eb;
-            color: #28794b;
-            padding: 5px 11px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 700;
-        }
-
-        .admin-page .complaint-photo img {
-            width: 100%;
-            height: 190px;
-            object-fit: cover;
-            border-radius: 10px;
-        }
-
-        .admin-page .no-photo {
-            height: 190px;
-            border-radius: 10px;
-            background: #f0f5f1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #718078;
-            font-size: 14px;
-        }
-
-        /* STATUS FORM */
-
-        .admin-page .status-form {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-top: 16px;
-        }
-
-        .admin-page .status-form select {
-            width: auto;
-            min-width: 155px;
-            padding: 11px 13px;
-            border: 1px solid #dce8df;
-            border-radius: 8px;
-            background: #fbfdfb;
-            color: #263b30;
-            font-size: 14px;
-        }
-
-        .admin-page .status-form button {
-            padding: 11px 17px;
-            border: none;
-            border-radius: 8px;
-            background: #173b2a;
-            color: white;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .admin-page .status-form button:hover {
-            background: #28794b;
-        }
-
-        .admin-page .empty-message {
-            color: #718078;
-            padding: 25px 0;
-        }
-
-        .admin-page .flash-message {
-            padding: 13px 17px;
-            margin-bottom: 18px;
-            border-radius: 9px;
-            background: #e8f3eb;
-            color: #173b2a;
-        }
-
-        /* RESPONSIVE */
-
-        @media (max-width: 850px) {
-            .admin-page .dashboard-stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-
-            .admin-page .complaint-card {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 550px) {
-            .admin-page .admin-container {
-                width: 92%;
-                margin: 25px auto;
-            }
-
-            .admin-page .dashboard-stats {
-                grid-template-columns: 1fr 1fr;
-                gap: 10px;
-            }
-
-            .admin-page .stat-card {
-                padding: 16px;
-            }
-
-            .admin-page .stat-card p {
-                font-size: 25px;
-            }
-
-            .admin-page .admin-heading h1 {
-                font-size: 27px;
-            }
-
-            .admin-page .map-section,
-            .admin-page .complaints-section {
-                padding: 16px;
-            }
-
-            #complaint-map {
-                height: 320px;
-            }
-        }
-    </style>
 </head>
 
 <body class="admin-page">
@@ -326,7 +29,11 @@
 
         <nav>
             <a href="{{ url_for('home') }}">Home</a>
-            <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+
+            <a href="{{ url_for('admin_dashboard') }}">
+                Dashboard
+            </a>
+
             <a href="{{ url_for('logout') }}" class="admin-logout">
                 Logout
             </a>
@@ -337,10 +44,12 @@
 
     <main class="admin-container">
 
-        <!-- HEADING -->
+        <!-- PAGE HEADING -->
         <section class="admin-heading">
 
-            <span class="eyebrow">ADMINISTRATION PANEL</span>
+            <span class="eyebrow">
+                ADMINISTRATION PANEL
+            </span>
 
             <h1>Complaint Dashboard</h1>
 
@@ -354,11 +63,15 @@
 
         <!-- FLASH MESSAGES -->
         {% with messages = get_flashed_messages(with_categories=true) %}
+
             {% for category, message in messages %}
+
                 <div class="flash-message">
                     {{ message }}
                 </div>
+
             {% endfor %}
+
         {% endwith %}
 
 
@@ -388,14 +101,14 @@
         </section>
 
 
-        <!-- MAP -->
+        <!-- COMPLAINT MAP -->
         <section class="map-section">
 
             <h2>Kalaburagi Complaint Map</h2>
 
             <p class="section-description">
                 View reported civic issues on the map.
-                Select a marker to see its details.
+                Click a marker to view complaint details.
             </p>
 
             <div id="complaint-map"></div>
@@ -403,7 +116,7 @@
         </section>
 
 
-        <!-- COMPLAINTS -->
+        <!-- ALL COMPLAINTS -->
         <section class="complaints-section">
 
             <h2>All Reported Issues</h2>
@@ -420,7 +133,9 @@
 
                                 <h3>{{ complaint.category }}</h3>
 
-                                <p>{{ complaint.description }}</p>
+                                <p>
+                                    {{ complaint.description }}
+                                </p>
 
                                 <p>
                                     <strong>Complaint ID:</strong>
@@ -444,11 +159,14 @@
 
                                 <p>
                                     <strong>Status:</strong>
+
                                     <span class="status-label">
                                         {{ complaint.status }}
                                     </span>
                                 </p>
 
+
+                                <!-- UPDATE STATUS -->
                                 <form
                                     class="status-form"
                                     action="{{ url_for('update_status', complaint_id=complaint.id) }}"
@@ -482,7 +200,7 @@
                             </div>
 
 
-                            <!-- PHOTO -->
+                            <!-- COMPLAINT PHOTO -->
                             <div class="complaint-photo">
 
                                 {% if complaint.photo %}
@@ -520,115 +238,27 @@
     </main>
 
 
-    <!-- LEAFLET MAP -->
+    <!-- COMPLAINT DATA FROM FLASK -->
+    <script type="application/json" id="complaints-data">
+    [
+        {% for complaint in complaints %}
+        {
+            "id": {{ complaint.id | tojson }},
+            "category": {{ complaint.category | tojson }},
+            "description": {{ complaint.description | tojson }},
+            "location": {{ complaint.location | tojson }},
+            "status": {{ complaint.status | tojson }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ]
+    </script>
+
+
+    <!-- LEAFLET JAVASCRIPT -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-    <script>
-
-        // Create Kalaburagi map
-        const map = L.map("complaint-map").setView(
-            [17.3297, 76.8343],
-            12
-        );
-
-        // OpenStreetMap
-        L.tileLayer(
-            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            {
-                maxZoom: 19,
-                attribution: "&copy; OpenStreetMap contributors"
-            }
-        ).addTo(map);
-
-
-        // Complaint information from Flask
-        const complaints = [
-            {% for complaint in complaints %}
-            {
-                id: {{ complaint.id | tojson }},
-                category: {{ complaint.category | tojson }},
-                description: {{ complaint.description | tojson }},
-                location: {{ complaint.location | tojson }},
-                status: {{ complaint.status | tojson }}
-            }{% if not loop.last %},{% endif %}
-            {% endfor %}
-        ];
-
-
-        // Escape text for map popup
-        function escapeHTML(value) {
-            return String(value).replace(/[&<>"']/g, function(char) {
-                return {
-                    "&": "&amp;",
-                    "<": "&lt;",
-                    ">": "&gt;",
-                    '"': "&quot;",
-                    "'": "&#39;"
-                }[char];
-            });
-        }
-
-
-        // Add markers
-        const markerCoordinates = [];
-
-        complaints.forEach(function(complaint) {
-
-            if (typeof complaint.location !== "string") {
-                return;
-            }
-
-            const coordinates = complaint.location.split(",");
-
-            if (coordinates.length !== 2) {
-                return;
-            }
-
-            const latitude = Number(coordinates[0].trim());
-            const longitude = Number(coordinates[1].trim());
-
-            if (
-                !Number.isFinite(latitude) ||
-                !Number.isFinite(longitude) ||
-                latitude < -90 || latitude > 90 ||
-                longitude < -180 || longitude > 180
-            ) {
-                return;
-            }
-
-            const marker = L.marker([latitude, longitude]).addTo(map);
-
-            marker.bindPopup(
-                "<strong>Complaint #" + escapeHTML(complaint.id) + "</strong>" +
-                "<br><b>Category:</b> " + escapeHTML(complaint.category) +
-                "<br><b>Description:</b> " + escapeHTML(complaint.description) +
-                "<br><b>Status:</b> " + escapeHTML(complaint.status)
-            );
-
-            markerCoordinates.push([latitude, longitude]);
-
-        });
-
-
-        // Zoom to complaint markers when available
-        if (markerCoordinates.length > 0) {
-
-            map.fitBounds(
-                L.latLngBounds(markerCoordinates),
-                {
-                    padding: [30, 30],
-                    maxZoom: 15
-                }
-            );
-
-        }
-
-        // Ensure map tiles render correctly
-        setTimeout(function() {
-            map.invalidateSize();
-        }, 200);
-
-    </script>
+    <!-- OUR MAP JAVASCRIPT -->
+    <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
 
 </body>
 </html>
