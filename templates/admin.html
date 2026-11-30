@@ -100,6 +100,37 @@
         </section>
 
 
+        <!-- CATEGORY-WISE STATISTICS -->
+        <section class="category-breakdown">
+
+            <h2>Category-Wise Breakdown</h2>
+
+            {% if category_stats %}
+
+                <div class="category-grid">
+
+                    {% for item in category_stats %}
+
+                        <div class="category-pill">
+                            <span class="category-name">{{ item.category }}</span>
+                            <span class="category-count">{{ item.count }}</span>
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% else %}
+
+                <p class="empty-message">
+                    No category data available yet.
+                </p>
+
+            {% endif %}
+
+        </section>
+
+
         <!-- COMPLAINT MAP -->
         <section class="map-section">
 
