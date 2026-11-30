@@ -1,6 +1,62 @@
 document.addEventListener("DOMContentLoaded", function () {
 
-    // Check that the complaint map exists
+    // =====================================
+    // COMPLAINT LIST SEARCH & FILTERING
+    // =====================================
+    const searchInput = document.getElementById("complaint-search");
+    const listCategoryFilter = document.getElementById("list-category-filter");
+    const listStatusFilter = document.getElementById("list-status-filter");
+    const complaintCards = Array.from(document.querySelectorAll(".complaint-card"));
+    const noMatchMessage = document.getElementById("no-matching-complaints");
+
+    function filterComplaintCards() {
+        if (complaintCards.length === 0) {
+            return;
+        }
+
+        const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+        const selectedCategory = listCategoryFilter ? listCategoryFilter.value : "All";
+        const selectedStatus = listStatusFilter ? listStatusFilter.value : "All";
+
+        let visibleCount = 0;
+
+        complaintCards.forEach(function (card) {
+            const cardCategory = card.getAttribute("data-category") || "";
+            const cardStatus = card.getAttribute("data-status") || "";
+            const cardText = card.textContent.toLowerCase();
+
+            const matchesSearch = !query || cardText.includes(query);
+            const matchesCategory = selectedCategory === "All" || cardCategory === selectedCategory;
+            const matchesStatus = selectedStatus === "All" || cardStatus === selectedStatus;
+
+            if (matchesSearch && matchesCategory && matchesStatus) {
+                card.style.display = "";
+                visibleCount += 1;
+            } else {
+                card.style.display = "none";
+            }
+        });
+
+        if (noMatchMessage) {
+            noMatchMessage.style.display = visibleCount === 0 ? "block" : "none";
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener("input", filterComplaintCards);
+    }
+
+    if (listCategoryFilter) {
+        listCategoryFilter.addEventListener("change", filterComplaintCards);
+    }
+
+    if (listStatusFilter) {
+        listStatusFilter.addEventListener("change", filterComplaintCards);
+    }
+
+    // =====================================
+    // KALABURAGI LEAFLET COMPLAINT MAP
+    // =====================================
     const mapElement = document.getElementById("complaint-map");
 
     if (!mapElement) {
@@ -15,7 +71,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
-    // Read complaint data supplied by Flask
+    // Read initial complaint data supplied by Flask
     const dataElement = document.getElementById("complaints-data");
 
     if (!dataElement) {
@@ -50,7 +106,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     ).addTo(map);
 
-    // Layer group so markers can be cleared and redrawn cleanly when filters change
+    // Layer group so markers can be cleared and redrawn cleanly when filters or data change
     const markersLayer = L.layerGroup().addTo(map);
 
     const categoryFilter = document.getElementById("map-category-filter");
@@ -99,8 +155,23 @@ document.addEventListener("DOMContentLoaded", function () {
         return [latitude, longitude];
     }
 
+    // Update top stat cards if present
+    function updateStatCards(stats) {
+        if (!stats) {
+            return;
+        }
+
+        const statParagraphs = document.querySelectorAll(".dashboard-stats .stat-card p");
+        if (statParagraphs.length === 4) {
+            statParagraphs[0].textContent = stats.total;
+            statParagraphs[1].textContent = stats.pending;
+            statParagraphs[2].textContent = stats.progress;
+            statParagraphs[3].textContent = stats.resolved;
+        }
+    }
+
     // Render markers matching the selected category and status filters
-    function renderMarkers() {
+    function renderMarkers(shouldFitBounds) {
         markersLayer.clearLayers();
 
         const selectedCategory = categoryFilter ? categoryFilter.value : "All";
@@ -165,34 +236,68 @@ document.addEventListener("DOMContentLoaded", function () {
             markerCoordinates.push(coords);
         });
 
-        if (markerCoordinates.length > 0) {
-            map.fitBounds(
-                L.latLngBounds(markerCoordinates),
-                {
-                    padding: [30, 30],
-                    maxZoom: 15
-                }
-            );
-        } else {
-            map.setView(defaultCenter, defaultZoom);
+        if (shouldFitBounds) {
+            if (markerCoordinates.length > 0) {
+                map.fitBounds(
+                    L.latLngBounds(markerCoordinates),
+                    {
+                        padding: [30, 30],
+                        maxZoom: 15
+                    }
+                );
+            } else {
+                map.setView(defaultCenter, defaultZoom);
+            }
         }
     }
 
-    renderMarkers();
+    // Fetch latest complaints from Flask without reloading the page
+    function refreshComplaintsFromServer() {
+        fetch("/api/complaints")
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok");
+                }
+                return response.json();
+            })
+            .then(function (data) {
+                if (data && Array.isArray(data.complaints)) {
+                    const previousCount = complaints.length;
+                    complaints = data.complaints;
+                    updateStatCards(data.stats);
+
+                    const hasOpenPopup = map._popup && map._popup.isOpen();
+                    const shouldFit = !hasOpenPopup && complaints.length !== previousCount;
+                    renderMarkers(shouldFit);
+                }
+            })
+            .catch(function (error) {
+                console.warn("Background complaint refresh skipped:", error);
+            });
+    }
+
+    renderMarkers(true);
 
     if (categoryFilter) {
-        categoryFilter.addEventListener("change", renderMarkers);
+        categoryFilter.addEventListener("change", function () {
+            renderMarkers(true);
+        });
     }
 
     if (statusFilter) {
-        statusFilter.addEventListener("change", renderMarkers);
+        statusFilter.addEventListener("change", function () {
+            renderMarkers(true);
+        });
     }
+
+    // Poll every 20 seconds for new complaints or status changes
+    setInterval(refreshComplaintsFromServer, 20000);
 
     // Fix map display sizing
     setTimeout(function () {
         map.invalidateSize();
     }, 300);
 
-    console.log("Complaint map with filters loaded successfully.");
+    console.log("Admin dashboard map and complaint filters loaded.");
 
 });

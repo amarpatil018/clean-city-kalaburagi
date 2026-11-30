@@ -693,6 +693,27 @@ footer p {
 
 /* COMPLAINT CARDS */
 
+.admin-page .complaint-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.admin-page .complaint-search-input {
+    flex: 1 1 260px;
+    padding: 10px 14px;
+    font-size: 14px;
+    background: #fbfdfb;
+    color: #193d2c;
+}
+
+.admin-page .complaint-toolbar select {
+    padding: 10px 32px 10px 12px;
+    font-size: 14px;
+}
+
 .admin-page .complaint-list {
     display: flex;
     flex-direction: column;

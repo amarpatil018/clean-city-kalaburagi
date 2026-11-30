@@ -100,7 +100,7 @@
         </section>
 
 
-       <!-- COMPLAINT MAP -->
+        <!-- COMPLAINT MAP -->
         <section class="map-section">
 
             <h2>Kalaburagi Complaint Map</h2>
@@ -152,6 +152,7 @@
 
         </section>
 
+
         <!-- ALL COMPLAINTS -->
         <section class="complaints-section">
 
@@ -159,11 +160,43 @@
 
             {% if complaints %}
 
+                <div class="complaint-toolbar">
+                    <input
+                        type="search"
+                        id="complaint-search"
+                        class="complaint-search-input"
+                        placeholder="Search by ID, citizen, or description...">
+
+                    <select id="list-category-filter">
+                        <option value="All">All Categories</option>
+                        <option value="Pothole">Pothole</option>
+                        <option value="Streetlight">Streetlight not working</option>
+                        <option value="Garbage">Garbage dumping</option>
+                        <option value="Water Leakage">Water leakage</option>
+                        <option value="Damaged Road">Damaged road</option>
+                        <option value="Waterlogging">Waterlogging</option>
+                    </select>
+
+                    <select id="list-status-filter">
+                        <option value="All">All Statuses</option>
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                    </select>
+                </div>
+
+                <p id="no-matching-complaints" class="empty-message" style="display: none;">
+                    No complaints match your current search or filter.
+                </p>
+
                 <div class="complaint-list">
 
                     {% for complaint in complaints %}
 
-                        <article class="complaint-card">
+                        <article
+                            class="complaint-card"
+                            data-category="{{ complaint.category }}"
+                            data-status="{{ complaint.status }}">
 
                             <div class="complaint-info">
 
