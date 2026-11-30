@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Clean City | My Complaints</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body class="admin-page">
+
+    <!-- NAVIGATION -->
+    <header class="admin-navbar">
+
+        <div class="admin-logo">
+            CLEAN <span>CITY</span>
+        </div>
+
+        <nav>
+            <a href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('report') }}">Report Issue</a>
+            <a href="{{ url_for('my_complaints') }}">My Complaints</a>
+            <a href="{{ url_for('logout') }}" class="admin-logout">Logout</a>
+        </nav>
+
+    </header>
+
+
+    <main class="admin-container">
+
+        <!-- PAGE HEADING -->
+        <section class="admin-heading">
+
+            <span class="eyebrow">
+                CITIZEN PORTAL
+            </span>
+
+            <h1>My Reported Issues</h1>
+
+            <p>
+                Welcome, {{ user_name }}. Track the status of civic problems
+                you have reported in Kalaburagi.
+            </p>
+
+        </section>
+
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="flash-message">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+
+        <!-- CITIZEN COMPLAINTS LIST -->
+        <section class="complaints-section">
+
+            <h2>Your Complaint History ({{ complaints | length }})</h2>
+
+            {% if complaints %}
+
+                <div class="complaint-list">
+
+                    {% for complaint in complaints %}
+
+                        <article class="complaint-card">
+
+                            <div class="complaint-info">
+
+                                <h3>{{ complaint.category }}</h3>
+
+                                <p>
+                                    {{ complaint.description }}
+                                </p>
+
+                                <p>
+                                    <strong>Complaint ID:</strong>
+                                    #{{ complaint.id }}
+                                </p>
+
+                                <p>
+                                    <strong>Location:</strong>
+                                    {{ complaint.location or 'Not available' }}
+                                </p>
+
+                                <p>
+                                    <strong>Submitted On:</strong>
+                                    {{ complaint.created_at }}
+                                </p>
+
+                                <p>
+                                    <strong>Current Status:</strong>
+                                    <span class="status-label">
+                                        {{ complaint.status }}
+                                    </span>
+                                </p>
+
+                            </div>
+
+                            <div class="complaint-photo">
+
+                                {% if complaint.photo %}
+
+                                    <img
+                                        src="{{ url_for('static', filename='uploads/' + complaint.photo) }}"
+                                        alt="Complaint photograph">
+
+                                {% else %}
+
+                                    <div class="no-photo">
+                                        No photograph uploaded
+                                    </div>
+
+                                {% endif %}
+
+                            </div>
+
+                        </article>
+
+                    {% endfor %}
+
+                </div>
+
+            {% else %}
+
+                <p class="empty-message">
+                    You haven't reported any issues yet.
+                </p>
+
+                <a href="{{ url_for('report') }}" class="primary-button">
+                    Report Your First Issue
+                </a>
+
+            {% endif %}
+
+        </section>
+
+    </main>
+
+</body>
+</html>

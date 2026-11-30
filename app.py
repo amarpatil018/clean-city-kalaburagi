@@ -337,6 +337,43 @@ def report():
 
 
 # ---------------------------------
+# CITIZEN MY COMPLAINTS PAGE
+# ---------------------------------
+
+@app.route("/my-complaints")
+def my_complaints():
+
+    if "user_id" not in session:
+
+        flash(
+            "Please log in to view your complaints.",
+            "error"
+        )
+
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    complaints = connection.execute(
+        """
+        SELECT *
+        FROM complaints
+        WHERE user_id = ?
+        ORDER BY created_at DESC
+        """,
+        (session["user_id"],)
+    ).fetchall()
+
+    connection.close()
+
+    return render_template(
+        "my_complaints.html",
+        complaints=complaints,
+        user_name=session.get("user_name", "Citizen")
+    )
+
+
+# ---------------------------------
 # ADMIN LOGIN
 # ---------------------------------
 
@@ -421,6 +458,17 @@ def admin_dashboard():
         """
     ).fetchone()[0]
 
+    category_stats = connection.execute(
+        """
+        SELECT
+            category,
+            COUNT(*) AS count
+        FROM complaints
+        GROUP BY category
+        ORDER BY count DESC, category ASC
+        """
+    ).fetchall()
+
     connection.close()
 
     return render_template(
@@ -434,7 +482,9 @@ def admin_dashboard():
 
         progress_complaints=progress_complaints,
 
-        resolved_complaints=resolved_complaints
+        resolved_complaints=resolved_complaints,
+
+        category_stats=category_stats
     )
 
 
