@@ -1,364 +1,767 @@
-<!DOCTYPE html>
-<html lang="en">
+from flask import (
+    Flask, render_template, request,
+    redirect, url_for, flash, session, Response
+)
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+import sqlite3
+import os
+import uuid
+import csv
+from io import StringIO
 
-    <title>Clean City | Admin Dashboard</title>
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash
+)
 
-    <!-- Main CSS -->
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
+from werkzeug.utils import secure_filename
 
-    <!-- Leaflet CSS -->
-    <link rel="stylesheet"
-          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
-</head>
+# ---------------------------------
+# FLASK CONFIGURATION
+# ---------------------------------
 
-<body class="admin-page">
+app = Flask(__name__)
 
-    <!-- NAVIGATION -->
-    <header class="admin-navbar">
+app.secret_key = os.environ.get(
+    "SECRET_KEY", "change-this-development-secret-key"
+)
 
-        <div class="admin-logo">
-            CLEAN <span>CITY</span>
-        </div>
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-        <nav>
-            <a href="{{ url_for('home') }}">Home</a>
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
-            <a href="{{ url_for('admin_dashboard') }}">
-                Dashboard
-            </a>
+DATABASE = "database.db"
 
-            <a href="{{ url_for('logout') }}" class="admin-logout">
-                Logout
-            </a>
-        </nav>
+UPLOAD_FOLDER = "static/uploads"
 
-    </header>
+ALLOWED_EXTENSIONS = {
+    "png", "jpg", "jpeg", "gif", "webp"
+}
 
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
-    <main class="admin-container">
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-        <!-- PAGE HEADING -->
-        <section class="admin-heading">
 
-            <span class="eyebrow">
-                ADMINISTRATION PANEL
-            </span>
+# ---------------------------------
+# DATABASE CONNECTION
+# ---------------------------------
 
-            <h1>Complaint Dashboard</h1>
+def get_db_connection():
 
-            <p>
-                Monitor and manage civic issues reported by citizens
-                across Kalaburagi.
-            </p>
+    connection = sqlite3.connect(DATABASE)
 
-        </section>
+    connection.row_factory = sqlite3.Row
 
+    return connection
 
-        <!-- FLASH MESSAGES -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
 
-            {% for category, message in messages %}
+# ---------------------------------
+# CREATE DATABASE TABLES
+# ---------------------------------
 
-                <div class="flash-message">
-                    {{ message }}
-                </div>
+def create_database():
 
-            {% endfor %}
+    connection = get_db_connection()
 
-        {% endwith %}
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS users (
 
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-        <!-- STATISTICS -->
-        <section class="dashboard-stats">
+            name TEXT NOT NULL,
 
-            <div class="stat-card">
-                <h3>Total Complaints</h3>
-                <p>{{ total_complaints }}</p>
-            </div>
+            email TEXT UNIQUE NOT NULL,
 
-            <div class="stat-card">
-                <h3>Pending</h3>
-                <p>{{ pending_complaints }}</p>
-            </div>
+            password TEXT NOT NULL
 
-            <div class="stat-card">
-                <h3>In Progress</h3>
-                <p>{{ progress_complaints }}</p>
-            </div>
+        )
+    """)
 
-            <div class="stat-card">
-                <h3>Resolved</h3>
-                <p>{{ resolved_complaints }}</p>
-            </div>
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS complaints (
 
-        </section>
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
 
+            user_id INTEGER NOT NULL,
 
-        <!-- CATEGORY-WISE STATISTICS -->
-        <section class="category-breakdown">
+            category TEXT NOT NULL,
 
-            <h2>Category-Wise Breakdown</h2>
+            description TEXT NOT NULL,
 
-            {% if category_stats %}
+            photo TEXT NOT NULL,
 
-                <div class="category-grid">
+            location TEXT NOT NULL,
 
-                    {% for item in category_stats %}
+            status TEXT DEFAULT 'Pending',
 
-                        <div class="category-pill">
-                            <span class="category-name">{{ item.category }}</span>
-                            <span class="category-count">{{ item.count }}</span>
-                        </div>
-
-                    {% endfor %}
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-                </div>
-
-            {% else %}
+            FOREIGN KEY (user_id) REFERENCES users(id)
 
-                <p class="empty-message">
-                    No category data available yet.
-                </p>
+        )
+    """)
 
-            {% endif %}
+    connection.commit()
 
-        </section>
+    connection.close()
 
 
-        <!-- COMPLAINT MAP -->
-        <section class="map-section">
+# ---------------------------------
+# CHECK IMAGE FILE
+# ---------------------------------
 
-            <h2>Kalaburagi Complaint Map</h2>
+def allowed_file(filename):
 
-            <p class="section-description">
-                View reported civic issues on the map.
-                Click a marker to view complaint details.
-            </p>
+    return (
+        "." in filename
+        and filename.rsplit(".", 1)[1].lower()
+        in ALLOWED_EXTENSIONS
+    )
 
-            <div class="map-controls">
-                <div class="map-filters">
-                    <label for="map-category-filter">Category:</label>
-                    <select id="map-category-filter">
-                        <option value="All">All Categories</option>
-                        <option value="Pothole">Pothole</option>
-                        <option value="Streetlight">Streetlight not working</option>
-                        <option value="Garbage">Garbage dumping</option>
-                        <option value="Water Leakage">Water leakage</option>
-                        <option value="Damaged Road">Damaged road</option>
-                        <option value="Waterlogging">Waterlogging</option>
-                    </select>
 
-                    <label for="map-status-filter">Status:</label>
-                    <select id="map-status-filter">
-                        <option value="All">All Statuses</option>
-                        <option value="Pending">Pending</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Resolved">Resolved</option>
-                    </select>
-                </div>
+# ---------------------------------
+# HOME PAGE
+# ---------------------------------
 
-                <div class="map-legend" aria-label="Map status legend">
-                    <span class="legend-item">
-                        <span class="legend-dot pending-dot"></span>
-                        Pending
-                    </span>
-                    <span class="legend-item">
-                        <span class="legend-dot progress-dot"></span>
-                        In Progress
-                    </span>
-                    <span class="legend-item">
-                        <span class="legend-dot resolved-dot"></span>
-                        Resolved
-                    </span>
-                </div>
-            </div>
+@app.route("/")
+def home():
 
-            <div id="complaint-map"></div>
+    return render_template("index.html")
 
-        </section>
 
+# ---------------------------------
+# CITIZEN REGISTRATION
+# ---------------------------------
 
-        <!-- ALL COMPLAINTS -->
-        <section class="complaints-section">
+@app.route("/register", methods=["GET", "POST"])
+def register():
 
-            <h2>All Reported Issues</h2>
+    if request.method == "POST":
 
-            {% if complaints %}
+        name = request.form.get("name", "").strip()
 
-                <div class="complaint-toolbar">
-                    <input
-                        type="search"
-                        id="complaint-search"
-                        class="complaint-search-input"
-                        placeholder="Search by ID, citizen, or description...">
+        email = request.form.get("email", "").strip().lower()
 
-                    <select id="list-category-filter">
-                        <option value="All">All Categories</option>
-                        <option value="Pothole">Pothole</option>
-                        <option value="Streetlight">Streetlight not working</option>
-                        <option value="Garbage">Garbage dumping</option>
-                        <option value="Water Leakage">Water leakage</option>
-                        <option value="Damaged Road">Damaged road</option>
-                        <option value="Waterlogging">Waterlogging</option>
-                    </select>
+        password = request.form.get("password", "")
 
-                    <select id="list-status-filter">
-                        <option value="All">All Statuses</option>
-                        <option value="Pending">Pending</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Resolved">Resolved</option>
-                    </select>
-                </div>
+        if not name or not email or not password:
 
-                <p id="no-matching-complaints" class="empty-message" style="display: none;">
-                    No complaints match your current search or filter.
-                </p>
+            flash("Please fill in all fields.", "error")
 
-                <div class="complaint-list">
+            return redirect(url_for("register"))
 
-                    {% for complaint in complaints %}
+        if len(password) < 8:
 
-                        <article
-                            class="complaint-card"
-                            data-category="{{ complaint.category }}"
-                            data-status="{{ complaint.status }}">
+            flash(
+                "Password must contain at least 8 characters.",
+                "error"
+            )
 
-                            <div class="complaint-info">
+            return redirect(url_for("register"))
 
-                                <h3>{{ complaint.category }}</h3>
+        hashed_password = generate_password_hash(password)
 
-                                <p>
-                                    {{ complaint.description }}
-                                </p>
+        connection = get_db_connection()
 
-                                <p>
-                                    <strong>Complaint ID:</strong>
-                                    #{{ complaint.id }}
-                                </p>
+        try:
 
-                                <p>
-                                    <strong>Citizen:</strong>
-                                    {{ complaint.user_name }}
-                                </p>
+            connection.execute(
+                """
+                INSERT INTO users (name, email, password)
+                VALUES (?, ?, ?)
+                """,
+                (name, email, hashed_password)
+            )
 
-                                <p>
-                                    <strong>Location:</strong>
-                                    {{ complaint.location or 'Not available' }}
-                                </p>
+            connection.commit()
 
-                                <p>
-                                    <strong>Date:</strong>
-                                    {{ complaint.created_at }}
-                                </p>
+            flash(
+                "Registration successful! Please log in.",
+                "success"
+            )
 
-                                <p>
-                                    <strong>Status:</strong>
+            return redirect(url_for("login"))
 
-                                    <span class="status-label">
-                                        {{ complaint.status }}
-                                    </span>
-                                </p>
+        except sqlite3.IntegrityError:
 
+            flash(
+                "This email is already registered.",
+                "error"
+            )
 
-                                <!-- UPDATE STATUS -->
-                                <form
-                                    class="status-form"
-                                    action="{{ url_for('update_status', complaint_id=complaint.id) }}"
-                                    method="POST">
+        finally:
 
-                                    <select name="status" required>
+            connection.close()
 
-                                        <option value="Pending"
-                                            {% if complaint.status == 'Pending' %}selected{% endif %}>
-                                            Pending
-                                        </option>
+    return render_template("register.html")
 
-                                        <option value="In Progress"
-                                            {% if complaint.status == 'In Progress' %}selected{% endif %}>
-                                            In Progress
-                                        </option>
 
-                                        <option value="Resolved"
-                                            {% if complaint.status == 'Resolved' %}selected{% endif %}>
-                                            Resolved
-                                        </option>
+# ---------------------------------
+# CITIZEN LOGIN
+# ---------------------------------
 
-                                    </select>
+@app.route("/login", methods=["GET", "POST"])
+def login():
 
-                                    <button type="submit">
-                                        Update Status
-                                    </button>
+    if request.method == "POST":
 
-                                </form>
+        email = request.form.get("email", "").strip().lower()
 
-                            </div>
+        password = request.form.get("password", "")
 
+        connection = get_db_connection()
 
-                            <!-- COMPLAINT PHOTO -->
-                            <div class="complaint-photo">
+        user = connection.execute(
+            "SELECT * FROM users WHERE email = ?",
+            (email,)
+        ).fetchone()
 
-                                {% if complaint.photo %}
+        connection.close()
 
-                                    <img
-                                        src="{{ url_for('static', filename='uploads/' + complaint.photo) }}"
-                                        alt="Complaint photograph">
+        if user and check_password_hash(
+            user["password"], password
+        ):
 
-                                {% else %}
+            session.clear()
 
-                                    <div class="no-photo">
-                                        No photograph uploaded
-                                    </div>
+            session["user_id"] = user["id"]
 
-                                {% endif %}
+            session["user_name"] = user["name"]
 
-                            </div>
+            flash("Welcome back!", "success")
 
-                        </article>
+            return redirect(url_for("home"))
 
-                    {% endfor %}
+        flash("Invalid email or password.", "error")
 
-                </div>
+    return render_template("login.html")
 
-            {% else %}
 
-                <p class="empty-message">
-                    No complaints have been submitted yet.
-                </p>
+# ---------------------------------
+# CITIZEN LOGOUT
+# ---------------------------------
 
-            {% endif %}
+@app.route("/logout")
+def logout():
 
-        </section>
+    session.clear()
 
-    </main>
+    flash("You have been logged out.", "success")
 
+    return redirect(url_for("home"))
 
-    <!-- COMPLAINT DATA FROM FLASK -->
-    <script type="application/json" id="complaints-data">
-    [
-        {% for complaint in complaints %}
-        {
-            "id": {{ complaint.id | tojson }},
-            "category": {{ complaint.category | tojson }},
-            "description": {{ complaint.description | tojson }},
-            "location": {{ complaint.location | tojson }},
-            "status": {{ complaint.status | tojson }}
-        }{% if not loop.last %},{% endif %}
-        {% endfor %}
+
+# ---------------------------------
+# REPORT A CIVIC ISSUE
+# ---------------------------------
+
+@app.route("/report", methods=["GET", "POST"])
+def report():
+
+    if "user_id" not in session:
+
+        flash(
+            "Please log in before reporting an issue.",
+            "error"
+        )
+
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+
+        category = request.form.get("category", "").strip()
+
+        description = request.form.get(
+            "description", ""
+        ).strip()
+
+        location = request.form.get("location", "").strip()
+
+        photo = request.files.get("photo")
+
+        if not category or not description or not location:
+
+            flash(
+                "Please complete all complaint fields.",
+                "error"
+            )
+
+            return redirect(url_for("report"))
+
+        if not photo or photo.filename == "":
+
+            flash("Please upload a photograph.", "error")
+
+            return redirect(url_for("report"))
+
+        if not allowed_file(photo.filename):
+
+            flash("Please upload a valid image file.", "error")
+
+            return redirect(url_for("report"))
+
+        filename = secure_filename(photo.filename)
+
+        unique_filename = f"{uuid.uuid4().hex}_{filename}"
+
+        photo_path = os.path.join(
+            app.config["UPLOAD_FOLDER"],
+            unique_filename
+        )
+
+        photo.save(photo_path)
+
+        connection = get_db_connection()
+
+        connection.execute(
+            """
+            INSERT INTO complaints
+            (user_id, category, description, photo, location)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                session["user_id"],
+                category,
+                description,
+                unique_filename,
+                location
+            )
+        )
+
+        connection.commit()
+
+        connection.close()
+
+        flash(
+            "Your complaint has been submitted successfully!",
+            "success"
+        )
+
+        return redirect(url_for("home"))
+
+    return render_template("report.html")
+
+
+# ---------------------------------
+# CITIZEN MY COMPLAINTS PAGE
+# ---------------------------------
+
+@app.route("/my-complaints")
+def my_complaints():
+
+    if "user_id" not in session:
+
+        flash(
+            "Please log in to view your complaints.",
+            "error"
+        )
+
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    complaints = connection.execute(
+        """
+        SELECT *
+        FROM complaints
+        WHERE user_id = ?
+        ORDER BY created_at DESC
+        """,
+        (session["user_id"],)
+    ).fetchall()
+
+    connection.close()
+
+    return render_template(
+        "my_complaints.html",
+        complaints=complaints,
+        user_name=session.get("user_name", "Citizen")
+    )
+
+
+# ---------------------------------
+# ADMIN LOGIN
+# ---------------------------------
+
+@app.route("/admin-login", methods=["GET", "POST"])
+def admin_login():
+
+    if request.method == "POST":
+
+        username = request.form.get("username", "")
+
+        password = request.form.get("password", "")
+
+        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+
+            session.clear()
+
+            session["is_admin"] = True
+
+            return redirect(url_for("admin_dashboard"))
+
+        flash(
+            "Invalid admin username or password.",
+            "error"
+        )
+
+    return render_template("admin_login.html")
+
+
+# ---------------------------------
+# ADMIN DASHBOARD
+# ---------------------------------
+
+@app.route("/admin")
+def admin_dashboard():
+
+    if not session.get("is_admin"):
+
+        return redirect(url_for("admin_login"))
+
+    connection = get_db_connection()
+
+    complaints = connection.execute(
+        """
+        SELECT
+            complaints.*,
+            users.name AS user_name
+
+        FROM complaints
+
+        JOIN users
+        ON complaints.user_id = users.id
+
+        ORDER BY complaints.created_at DESC
+        """
+    ).fetchall()
+
+    total_complaints = connection.execute(
+        "SELECT COUNT(*) FROM complaints"
+    ).fetchone()[0]
+
+    pending_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'Pending'
+        """
+    ).fetchone()[0]
+
+    progress_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'In Progress'
+        """
+    ).fetchone()[0]
+
+    resolved_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'Resolved'
+        """
+    ).fetchone()[0]
+
+    category_stats = connection.execute(
+        """
+        SELECT
+            category,
+            COUNT(*) AS count
+        FROM complaints
+        GROUP BY category
+        ORDER BY count DESC, category ASC
+        """
+    ).fetchall()
+
+    connection.close()
+
+    return render_template(
+        "admin.html",
+
+        complaints=complaints,
+
+        total_complaints=total_complaints,
+
+        pending_complaints=pending_complaints,
+
+        progress_complaints=progress_complaints,
+
+        resolved_complaints=resolved_complaints,
+
+        category_stats=category_stats
+    )
+
+
+# ---------------------------------
+# UPDATE COMPLAINT STATUS
+# ---------------------------------
+
+@app.route(
+    "/update-status/<int:complaint_id>",
+    methods=["POST"]
+)
+def update_status(complaint_id):
+
+    if not session.get("is_admin"):
+
+        return redirect(url_for("admin_login"))
+
+    status = request.form.get("status")
+
+    allowed_statuses = [
+        "Pending",
+        "In Progress",
+        "Resolved"
     ]
-    </script>
+
+    if status not in allowed_statuses:
+
+        flash("Invalid complaint status.", "error")
+
+        return redirect(url_for("admin_dashboard"))
+
+    connection = get_db_connection()
+
+    connection.execute(
+        """
+        UPDATE complaints
+        SET status = ?
+        WHERE id = ?
+        """,
+        (status, complaint_id)
+    )
+
+    connection.commit()
+
+    connection.close()
+
+    flash(
+        "Complaint status updated successfully!",
+        "success"
+    )
+
+    return redirect(url_for("admin_dashboard"))
 
 
-    <!-- LEAFLET JAVASCRIPT -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+# ---------------------------------
+# EXPORT COMPLAINTS AS CSV (ADMIN)
+# ---------------------------------
 
-    <!-- OUR MAP JAVASCRIPT -->
-    <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+@app.route("/admin/export.csv")
+def export_complaints_csv():
 
-</body>
-</html>
+    if not session.get("is_admin"):
+
+        return redirect(url_for("admin_login"))
+
+    connection = get_db_connection()
+
+    rows = connection.execute(
+        """
+        SELECT
+            complaints.id,
+            complaints.category,
+            complaints.description,
+            complaints.location,
+            complaints.status,
+            complaints.created_at,
+            users.name AS user_name,
+            users.email AS user_email
+
+        FROM complaints
+
+        JOIN users
+        ON complaints.user_id = users.id
+
+        ORDER BY complaints.created_at DESC
+        """
+    ).fetchall()
+
+    connection.close()
+
+    output = StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "ID",
+        "Category",
+        "Description",
+        "Location",
+        "Status",
+        "Created At",
+        "Citizen Name",
+        "Citizen Email"
+    ])
+
+    for row in rows:
+        writer.writerow([
+            row["id"],
+            row["category"],
+            row["description"],
+            row["location"],
+            row["status"],
+            row["created_at"],
+            row["user_name"],
+            row["user_email"]
+        ])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=kalaburagi_complaints.csv"
+        }
+    )
+
+
+# ---------------------------------
+# DELETE COMPLAINT (ADMIN)
+# ---------------------------------
+
+@app.route(
+    "/delete-complaint/<int:complaint_id>",
+    methods=["POST"]
+)
+def delete_complaint(complaint_id):
+
+    if not session.get("is_admin"):
+
+        return redirect(url_for("admin_login"))
+
+    connection = get_db_connection()
+
+    complaint = connection.execute(
+        "SELECT photo FROM complaints WHERE id = ?",
+        (complaint_id,)
+    ).fetchone()
+
+    if not complaint:
+
+        connection.close()
+        flash("Complaint not found.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    connection.execute(
+        "DELETE FROM complaints WHERE id = ?",
+        (complaint_id,)
+    )
+
+    connection.commit()
+    connection.close()
+
+    photo_name = complaint["photo"]
+    if photo_name:
+        safe_photo = secure_filename(photo_name)
+        photo_path = os.path.join(
+            app.config["UPLOAD_FOLDER"],
+            safe_photo
+        )
+        if os.path.exists(photo_path):
+            try:
+                os.remove(photo_path)
+            except OSError:
+                pass
+
+    flash(
+        f"Complaint #{complaint_id} deleted successfully.",
+        "success"
+    )
+
+    return redirect(url_for("admin_dashboard"))
+
+
+# ---------------------------------
+# ADMIN COMPLAINTS API (FOR LIVE MAP REFRESH)
+# ---------------------------------
+
+@app.route("/api/complaints")
+def api_complaints():
+
+    if not session.get("is_admin"):
+
+        return {"error": "Unauthorized"}, 401
+
+    connection = get_db_connection()
+
+    rows = connection.execute(
+        """
+        SELECT
+            complaints.id,
+            complaints.category,
+            complaints.description,
+            complaints.location,
+            complaints.status,
+            complaints.created_at,
+            users.name AS user_name
+
+        FROM complaints
+
+        JOIN users
+        ON complaints.user_id = users.id
+
+        ORDER BY complaints.created_at DESC
+        """
+    ).fetchall()
+
+    total_complaints = connection.execute(
+        "SELECT COUNT(*) FROM complaints"
+    ).fetchone()[0]
+
+    pending_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'Pending'
+        """
+    ).fetchone()[0]
+
+    progress_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'In Progress'
+        """
+    ).fetchone()[0]
+
+    resolved_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'Resolved'
+        """
+    ).fetchone()[0]
+
+    connection.close()
+
+    complaints_list = [dict(row) for row in rows]
+
+    return {
+        "complaints": complaints_list,
+        "stats": {
+            "total": total_complaints,
+            "pending": pending_complaints,
+            "progress": progress_complaints,
+            "resolved": resolved_complaints
+        }
+    }
+
+
+# ---------------------------------
+# RUN APPLICATION
+# ---------------------------------
+
+if __name__ == "__main__":
+
+    create_database()
+
+    print("Database created successfully!")
+
+    debug_mode = os.environ.get("FLASK_DEBUG", "1") == "1"
+
+    app.run(debug=debug_mode)
