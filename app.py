@@ -24,13 +24,13 @@ from werkzeug.utils import secure_filename
 app = Flask(__name__)
 
 app.secret_key = os.environ.get(
-    "SECRET_KEY", "change-this-development-secret-key"
+    "SECRET_KEY", "clean-city-kalaburagi-dev-secret-key"
 )
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip()
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
 DATABASE = "database.db"
@@ -390,9 +390,13 @@ def my_complaints():
 @app.route("/admin-login", methods=["GET", "POST"])
 def admin_login():
 
+    if session.get("is_admin"):
+
+        return redirect(url_for("admin_dashboard"))
+
     if request.method == "POST":
 
-        username = request.form.get("username", "")
+        username = request.form.get("username", "").strip()
 
         password = request.form.get("password", "")
 
@@ -401,6 +405,10 @@ def admin_login():
             session.clear()
 
             session["is_admin"] = True
+
+            session.permanent = False
+
+            flash("Logged in to Admin Dashboard.", "success")
 
             return redirect(url_for("admin_dashboard"))
 
@@ -764,4 +772,4 @@ if __name__ == "__main__":
 
     debug_mode = os.environ.get("FLASK_DEBUG", "1") == "1"
 
-    app.run(debug=debug_mode)
+    app.run(host="127.0.0.1", port=5000, debug=debug_mode)
