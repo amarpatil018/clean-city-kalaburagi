@@ -619,6 +619,45 @@ footer p {
 }
 
 /* MAP */
+/* MAP */
+
+.admin-page .map-legend {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #263b30;
+}
+
+.admin-page .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-page .legend-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    display: inline-block;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.admin-page .pending-dot {
+    background: #dc2626;
+}
+
+.admin-page .progress-dot {
+    background: #d97706;
+}
+
+.admin-page .resolved-dot {
+    background: #23834c;
+}
 
 .admin-page #complaint-map {
     width: 100%;
