@@ -1,4 +1,3 @@
-
 from flask import (
     Flask, render_template, request,
     redirect, url_for, flash, session
@@ -488,6 +487,82 @@ def update_status(complaint_id):
     )
 
     return redirect(url_for("admin_dashboard"))
+
+
+# ---------------------------------
+# ADMIN COMPLAINTS API (FOR LIVE MAP REFRESH)
+# ---------------------------------
+
+@app.route("/api/complaints")
+def api_complaints():
+
+    if not session.get("is_admin"):
+
+        return {"error": "Unauthorized"}, 401
+
+    connection = get_db_connection()
+
+    rows = connection.execute(
+        """
+        SELECT
+            complaints.id,
+            complaints.category,
+            complaints.description,
+            complaints.location,
+            complaints.status,
+            complaints.created_at,
+            users.name AS user_name
+
+        FROM complaints
+
+        JOIN users
+        ON complaints.user_id = users.id
+
+        ORDER BY complaints.created_at DESC
+        """
+    ).fetchall()
+
+    total_complaints = connection.execute(
+        "SELECT COUNT(*) FROM complaints"
+    ).fetchone()[0]
+
+    pending_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'Pending'
+        """
+    ).fetchone()[0]
+
+    progress_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'In Progress'
+        """
+    ).fetchone()[0]
+
+    resolved_complaints = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM complaints
+        WHERE status = 'Resolved'
+        """
+    ).fetchone()[0]
+
+    connection.close()
+
+    complaints_list = [dict(row) for row in rows]
+
+    return {
+        "complaints": complaints_list,
+        "stats": {
+            "total": total_complaints,
+            "pending": pending_complaints,
+            "progress": progress_complaints,
+            "resolved": resolved_complaints
+        }
+    }
 
 
 # ---------------------------------
