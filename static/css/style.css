@@ -505,6 +505,10 @@ footer p {
     color: #718078;
 }
 
+.admin-page .admin-actions {
+    margin-top: 14px;
+}
+
 /* ADMIN NAVIGATION */
 
 .admin-page .admin-navbar {
@@ -865,6 +869,15 @@ footer p {
 .admin-page .status-form button:hover {
     background: #398653;
     transform: translateY(-2px);
+}
+
+.admin-page .status-form .delete-btn {
+    background: linear-gradient(135deg, #991b1b, #dc2626);
+    box-shadow: 0 4px 12px rgba(185, 28, 28, 0.14);
+}
+
+.admin-page .status-form .delete-btn:hover {
+    background: linear-gradient(135deg, #7f1d1d, #b91c1c);
 }
 
 /* ADMIN MESSAGES */

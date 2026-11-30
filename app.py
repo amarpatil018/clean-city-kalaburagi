@@ -1,11 +1,13 @@
 from flask import (
     Flask, render_template, request,
-    redirect, url_for, flash, session
+    redirect, url_for, flash, session, Response
 )
 
 import sqlite3
 import os
 import uuid
+import csv
+from io import StringIO
 
 from werkzeug.security import (
     generate_password_hash,
@@ -21,7 +23,15 @@ from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 
-app.secret_key = "change-this-development-secret-key"
+app.secret_key = os.environ.get(
+    "SECRET_KEY", "change-this-development-secret-key"
+)
+
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
 DATABASE = "database.db"
 
@@ -386,7 +396,7 @@ def admin_login():
 
         password = request.form.get("password", "")
 
-        if username == "admin" and password == "admin123":
+        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
 
             session.clear()
 
@@ -540,6 +550,133 @@ def update_status(complaint_id):
 
 
 # ---------------------------------
+# EXPORT COMPLAINTS AS CSV (ADMIN)
+# ---------------------------------
+
+@app.route("/admin/export.csv")
+def export_complaints_csv():
+
+    if not session.get("is_admin"):
+
+        return redirect(url_for("admin_login"))
+
+    connection = get_db_connection()
+
+    rows = connection.execute(
+        """
+        SELECT
+            complaints.id,
+            complaints.category,
+            complaints.description,
+            complaints.location,
+            complaints.status,
+            complaints.created_at,
+            users.name AS user_name,
+            users.email AS user_email
+
+        FROM complaints
+
+        JOIN users
+        ON complaints.user_id = users.id
+
+        ORDER BY complaints.created_at DESC
+        """
+    ).fetchall()
+
+    connection.close()
+
+    output = StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "ID",
+        "Category",
+        "Description",
+        "Location",
+        "Status",
+        "Created At",
+        "Citizen Name",
+        "Citizen Email"
+    ])
+
+    for row in rows:
+        writer.writerow([
+            row["id"],
+            row["category"],
+            row["description"],
+            row["location"],
+            row["status"],
+            row["created_at"],
+            row["user_name"],
+            row["user_email"]
+        ])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=kalaburagi_complaints.csv"
+        }
+    )
+
+
+# ---------------------------------
+# DELETE COMPLAINT (ADMIN)
+# ---------------------------------
+
+@app.route(
+    "/delete-complaint/<int:complaint_id>",
+    methods=["POST"]
+)
+def delete_complaint(complaint_id):
+
+    if not session.get("is_admin"):
+
+        return redirect(url_for("admin_login"))
+
+    connection = get_db_connection()
+
+    complaint = connection.execute(
+        "SELECT photo FROM complaints WHERE id = ?",
+        (complaint_id,)
+    ).fetchone()
+
+    if not complaint:
+
+        connection.close()
+        flash("Complaint not found.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    connection.execute(
+        "DELETE FROM complaints WHERE id = ?",
+        (complaint_id,)
+    )
+
+    connection.commit()
+    connection.close()
+
+    photo_name = complaint["photo"]
+    if photo_name:
+        safe_photo = secure_filename(photo_name)
+        photo_path = os.path.join(
+            app.config["UPLOAD_FOLDER"],
+            safe_photo
+        )
+        if os.path.exists(photo_path):
+            try:
+                os.remove(photo_path)
+            except OSError:
+                pass
+
+    flash(
+        f"Complaint #{complaint_id} deleted successfully.",
+        "success"
+    )
+
+    return redirect(url_for("admin_dashboard"))
+
+
+# ---------------------------------
 # ADMIN COMPLAINTS API (FOR LIVE MAP REFRESH)
 # ---------------------------------
 
@@ -625,4 +762,6 @@ if __name__ == "__main__":
 
     print("Database created successfully!")
 
-    app.run(debug=True)
+    debug_mode = os.environ.get("FLASK_DEBUG", "1") == "1"
+
+    app.run(debug=debug_mode)
