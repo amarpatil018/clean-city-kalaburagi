@@ -32,10 +32,13 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
+    const defaultCenter = [17.3297, 76.8343];
+    const defaultZoom = 12;
+
     // Create map centred on Kalaburagi
     const map = L.map("complaint-map").setView(
-        [17.3297, 76.8343],
-        12
+        defaultCenter,
+        defaultZoom
     );
 
     // Add OpenStreetMap tiles
@@ -46,6 +49,12 @@ document.addEventListener("DOMContentLoaded", function () {
             attribution: "&copy; OpenStreetMap contributors"
         }
     ).addTo(map);
+
+    // Layer group so markers can be cleared and redrawn cleanly when filters change
+    const markersLayer = L.layerGroup().addTo(map);
+
+    const categoryFilter = document.getElementById("map-category-filter");
+    const statusFilter = document.getElementById("map-status-filter");
 
     // Choose marker colour based on complaint status
     function getStatusColor(status) {
@@ -58,30 +67,24 @@ document.addEventListener("DOMContentLoaded", function () {
         return "#dc2626"; // Red for Pending (default)
     }
 
-    // Store marker positions
-    const markerCoordinates = [];
-
-    // Add one coloured marker for each complaint
-    complaints.forEach(function (complaint) {
-
+    // Parse and validate "latitude, longitude" string
+    function parseCoordinates(locationString) {
         if (
-            typeof complaint.location !== "string" ||
-            !complaint.location.trim()
+            typeof locationString !== "string" ||
+            !locationString.trim()
         ) {
-            return;
+            return null;
         }
 
-        // Expected location format: latitude, longitude
-        const coordinates = complaint.location.split(",");
+        const coordinates = locationString.split(",");
 
         if (coordinates.length !== 2) {
-            return;
+            return null;
         }
 
         const latitude = Number(coordinates[0].trim());
         const longitude = Number(coordinates[1].trim());
 
-        // Validate coordinates
         if (
             !Number.isFinite(latitude) ||
             !Number.isFinite(longitude) ||
@@ -90,65 +93,99 @@ document.addEventListener("DOMContentLoaded", function () {
             longitude < -180 ||
             longitude > 180
         ) {
-            return;
+            return null;
         }
 
-        const statusColor = getStatusColor(complaint.status);
+        return [latitude, longitude];
+    }
 
-        // Create coloured circle marker
-        const marker = L.circleMarker(
-            [latitude, longitude],
-            {
-                radius: 10,
-                fillColor: statusColor,
-                color: "#ffffff",
-                weight: 2.5,
-                opacity: 1,
-                fillOpacity: 0.9
+    // Render markers matching the selected category and status filters
+    function renderMarkers() {
+        markersLayer.clearLayers();
+
+        const selectedCategory = categoryFilter ? categoryFilter.value : "All";
+        const selectedStatus = statusFilter ? statusFilter.value : "All";
+        const markerCoordinates = [];
+
+        complaints.forEach(function (complaint) {
+            const matchesCategory =
+                selectedCategory === "All" ||
+                complaint.category === selectedCategory;
+
+            const matchesStatus =
+                selectedStatus === "All" ||
+                complaint.status === selectedStatus;
+
+            if (!matchesCategory || !matchesStatus) {
+                return;
             }
-        ).addTo(map);
 
-        // Create popup using safe text nodes
-        const popup = document.createElement("div");
-
-        const heading = document.createElement("strong");
-        heading.textContent = "Complaint #" + complaint.id;
-
-        const category = document.createElement("p");
-        category.textContent = "Category: " + (complaint.category || "");
-
-        const description = document.createElement("p");
-        description.textContent = "Description: " + (complaint.description || "");
-
-        const status = document.createElement("p");
-        status.textContent = "Status: " + (complaint.status || "");
-
-        popup.appendChild(heading);
-        popup.appendChild(category);
-        popup.appendChild(description);
-        popup.appendChild(status);
-
-        marker.bindPopup(popup);
-
-        // Save marker position
-        markerCoordinates.push([
-            latitude,
-            longitude
-        ]);
-
-    });
-
-    // Zoom to show all complaint markers
-    if (markerCoordinates.length > 0) {
-
-        map.fitBounds(
-            L.latLngBounds(markerCoordinates),
-            {
-                padding: [30, 30],
-                maxZoom: 15
+            const coords = parseCoordinates(complaint.location);
+            if (!coords) {
+                return;
             }
-        );
 
+            const statusColor = getStatusColor(complaint.status);
+
+            const marker = L.circleMarker(
+                coords,
+                {
+                    radius: 10,
+                    fillColor: statusColor,
+                    color: "#ffffff",
+                    weight: 2.5,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                }
+            );
+
+            // Create popup using safe text nodes
+            const popup = document.createElement("div");
+
+            const heading = document.createElement("strong");
+            heading.textContent = "Complaint #" + complaint.id;
+
+            const category = document.createElement("p");
+            category.textContent = "Category: " + (complaint.category || "");
+
+            const description = document.createElement("p");
+            description.textContent = "Description: " + (complaint.description || "");
+
+            const status = document.createElement("p");
+            status.textContent = "Status: " + (complaint.status || "");
+
+            popup.appendChild(heading);
+            popup.appendChild(category);
+            popup.appendChild(description);
+            popup.appendChild(status);
+
+            marker.bindPopup(popup);
+            marker.addTo(markersLayer);
+
+            markerCoordinates.push(coords);
+        });
+
+        if (markerCoordinates.length > 0) {
+            map.fitBounds(
+                L.latLngBounds(markerCoordinates),
+                {
+                    padding: [30, 30],
+                    maxZoom: 15
+                }
+            );
+        } else {
+            map.setView(defaultCenter, defaultZoom);
+        }
+    }
+
+    renderMarkers();
+
+    if (categoryFilter) {
+        categoryFilter.addEventListener("change", renderMarkers);
+    }
+
+    if (statusFilter) {
+        statusFilter.addEventListener("change", renderMarkers);
     }
 
     // Fix map display sizing
@@ -156,6 +193,6 @@ document.addEventListener("DOMContentLoaded", function () {
         map.invalidateSize();
     }, 300);
 
-    console.log("Complaint map loaded with status colours.");
+    console.log("Complaint map with filters loaded successfully.");
 
 });
