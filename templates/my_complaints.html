@@ -9,7 +9,7 @@
           href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
-<body>
+<body class="citizen-history-page">
 
 <header class="site-header">
     <a class="brand" href="{{ url_for('home') }}">
@@ -26,22 +26,49 @@
 
 <main class="form-page">
 
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-wrap">
+                {% for category, message in messages %}
+                    <div class="alert {{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
     <div class="page-intro">
         <span class="eyebrow">YOUR CIVIC CONTRIBUTION</span>
 
         <h1>My <em>complaints.</em></h1>
 
         <p>
-            Welcome, {{ user_name }}.
+            Welcome, <strong>{{ user_name }}</strong>.
             Here you can follow the progress of the issues you reported.
         </p>
     </div>
 
-    <div class="history-list">
+    {% if complaints %}
+        <div class="history-toolbar" aria-label="Filter your complaints by status">
+            <button type="button" class="filter-chip is-active" data-filter="All">
+                All ({{ complaints|length }})
+            </button>
+            <button type="button" class="filter-chip" data-filter="Pending">
+                Pending
+            </button>
+            <button type="button" class="filter-chip" data-filter="In Progress">
+                In Progress
+            </button>
+            <button type="button" class="filter-chip" data-filter="Resolved">
+                Resolved
+            </button>
+        </div>
+    {% endif %}
+
+    <div class="history-list" id="historyList">
 
         {% for c in complaints %}
 
-            <article class="history-card">
+            <article class="history-card" data-status="{{ c.status }}">
 
                 <div class="history-main">
 
@@ -57,17 +84,28 @@
 
                     <p>{{ c.description }}</p>
 
-                    <small>
-                        {{ c.created_at }} · Location: {{ c.location }}
+                    <small class="history-submeta">
+                        <span>{{ c.created_at }}</span>
+                        <span>·</span>
+                        <span>⌖ {{ c.location }}</span>
                     </small>
 
                 </div>
 
                 {% if c.photo %}
-                    <img
-                        src="{{ url_for('static', filename='uploads/' + c.photo) }}"
-                        alt="Complaint photo"
+                    <a
+                        href="{{ url_for('static', filename='uploads/' ~ c.photo) }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open full image"
+                        class="history-photo-link"
                     >
+                        <img
+                            src="{{ url_for('static', filename='uploads/' ~ c.photo) }}"
+                            alt="Complaint #{{ c.id }} photo"
+                            loading="lazy"
+                        >
+                    </a>
                 {% endif %}
 
             </article>
@@ -93,9 +131,38 @@
 </main>
 
 <footer class="site-footer">
+    <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-mark">✳</span>
+        <span><b>CLEAN CITY</b><small>KALABURAGI</small></span>
+    </a>
+
     <span>© 2026 Clean City Kalaburagi</span>
-    <a href="{{ url_for('home') }}">Back to home ↑</a>
+
+    <a href="{{ url_for('report') }}">
+        Report an issue →
+    </a>
 </footer>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const chips = document.querySelectorAll(".history-toolbar .filter-chip");
+    const cards = document.querySelectorAll("#historyList .history-card");
+
+    chips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+            const target = chip.dataset.filter;
+            chips.forEach((c) => c.classList.remove("is-active"));
+            chip.classList.add("is-active");
+
+            cards.forEach((card) => {
+                const status = card.dataset.status;
+                const show = target === "All" || status === target;
+                card.style.display = show ? "" : "none";
+            });
+        });
+    });
+});
+</script>
 
 </body>
 </html>
