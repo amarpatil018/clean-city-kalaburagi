@@ -1305,55 +1305,74 @@ textarea {
     background: #16845b;
 }
 
-/* COMPLAINT TABLE & TOOLS */
+/* COMPLAINT TABLE & TOOLS — MATCHED TO ADMIN DASHBOARD */
 
-.table-tools {
+.admin-page .table-tools {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     margin: 18px 0 16px;
+    padding: 12px 14px;
+    background: #f8faf9;
+    border: 1px solid var(--line);
+    border-radius: 8px;
     align-items: center;
 }
 
-.table-tools input {
-    flex: 1;
-    max-width: 420px;
-    padding: 10px 14px;
+.admin-page .table-tools input[type="search"] {
+    flex: 1 1 260px;
+    max-width: 440px;
+    padding: 9px 14px;
+    border: 1px solid #d7e2db;
+    border-radius: 7px;
+    background: var(--white);
+    color: var(--ink);
+    font-size: 13px;
 }
 
-.table-tools select {
+.admin-page .table-tools select {
     width: auto;
-    min-width: 170px;
-    padding: 10px 12px;
+    min-width: 165px;
+    padding: 9px 12px;
+    border: 1px solid #d7e2db;
+    border-radius: 7px;
+    background: var(--white);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
 }
 
-.table-wrap {
+.admin-page .table-wrap {
     overflow-x: auto;
     border: 1px solid var(--line);
     border-radius: 9px;
+    background: var(--white);
 }
 
 .admin-page table {
-    border-collapse: collapse;
     width: 100%;
+    border-collapse: collapse;
     font-size: 13px;
     background: var(--white);
 }
 
 .admin-page th {
+    padding: 12px 14px;
     text-align: left;
-    color: #52645b;
     font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    padding: 13px 14px;
-    background: #f5f8f6;
+    color: #52645b;
+    background: #f4f8f6;
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
 }
 
 .admin-page td {
     padding: 14px;
+    color: var(--ink);
     border-bottom: 1px solid #edf2ef;
     vertical-align: top;
 }
@@ -1367,11 +1386,11 @@ textarea {
 }
 
 .admin-page tbody tr:hover {
-    background-color: #f1f7f4;
+    background: #f2f8f5;
 }
 
 .admin-page tbody tr.is-highlighted {
-    background-color: var(--mint);
+    background: var(--mint);
     box-shadow: inset 3px 0 0 var(--green);
 }
 
@@ -1384,10 +1403,10 @@ textarea {
 
 .admin-page td small {
     display: block;
-    font-size: 12px;
-    color: var(--muted);
-    line-height: 1.5;
     margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
     max-width: 280px;
 }
 
@@ -1433,6 +1452,7 @@ textarea {
 }
 
 .admin-page .status {
+    display: inline-block;
     padding: 5px 11px;
     border-radius: 999px;
     font-size: 11px;
@@ -1440,25 +1460,42 @@ textarea {
     white-space: nowrap;
 }
 
-.status-form {
+.admin-page .status-pending {
+    background: #fff2df;
+    color: #a65c00;
+}
+
+.admin-page .status-in-progress {
+    background: #eaf1ff;
+    color: #2455a6;
+}
+
+.admin-page .status-resolved {
+    background: #e5f5eb;
+    color: #16734e;
+}
+
+.admin-page .status-form {
     display: inline-flex;
     align-items: center;
     gap: 6px;
 }
 
-.status-form select {
+.admin-page .status-form select {
     width: auto;
-    min-width: 126px;
+    min-width: 124px;
     padding: 7px 10px;
     border: 1px solid #d5dfd9;
     border-radius: 6px;
-    font-size: 12px;
     background: var(--white);
     color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
 }
 
-.mini-button,
-.delete-button {
+.admin-page .mini-button,
+.admin-page .delete-button {
     border: 0;
     border-radius: 6px;
     padding: 7px 12px;
@@ -1469,22 +1506,22 @@ textarea {
     white-space: nowrap;
 }
 
-.mini-button {
-    background: var(--mint);
-    color: var(--green);
+.admin-page .mini-button {
+    background: var(--green);
+    color: var(--white);
 }
 
-.mini-button:hover {
-    background: #d7ece0;
+.admin-page .mini-button:hover {
+    background: var(--green-dark);
 }
 
-.delete-button {
+.admin-page .delete-button {
     background: #fff0ed;
     color: #b54732;
 }
 
-.delete-button:hover {
-    background: #ffe1db;
+.admin-page .delete-button:hover {
+    background: #ffe0da;
 }
 
 .no-results {
