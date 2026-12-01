@@ -397,18 +397,33 @@ textarea {
 }
 
 .pin-one {
-    top: 38%;
-    left: 22%;
+    top: 26%;
+    left: 18%;
 }
 
 .pin-two {
-    top: 52%;
-    left: 55%;
+    top: 24%;
+    left: 47%;
 }
 
 .pin-three {
     top: 28%;
-    left: 74%;
+    left: 76%;
+}
+
+.pin-four {
+    top: 52%;
+    left: 26%;
+}
+
+.pin-five {
+    top: 54%;
+    left: 54%;
+}
+
+.pin-six {
+    top: 48%;
+    left: 80%;
 }
 
 .art-bottom {
