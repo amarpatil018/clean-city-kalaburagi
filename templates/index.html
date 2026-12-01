@@ -51,7 +51,7 @@
 
             <p>
                 See a civic problem? Report it in minutes.
-                Add a photo, pin the location and help make
+                Add a photo, pin the spot and help make
                 Kalaburagi cleaner, safer and better for everyone.
             </p>
 
@@ -68,35 +68,74 @@
 
             <div class="hero-meta">
                 <span><b>01</b> Capture the issue</span>
-                <span><b>02</b> Pin its location</span>
+                <span><b>02</b> Pin its spot</span>
                 <span><b>03</b> Track progress</span>
             </div>
         </div>
 
         <div class="hero-art">
-            <div class="art-card">
+            <div class="art-card" aria-label="Interactive civic issue pins">
                 <div class="art-top">
-                    <span>COMMUNITY IMPACT</span>
-                    <span class="live-dot">● LIVE</span>
+                    <span>QUICK REPORT PINS</span>
+                    <span class="live-dot">● INTERACTIVE</span>
                 </div>
 
-                <div class="art-city">KALABURAGI<span>✳</span></div>
+                <!-- Light isometric-inspired city blocks & green pockets -->
+                <div class="city-blocks" aria-hidden="true">
+                    <span class="block b-tower-1"></span>
+                    <span class="block b-tower-2"></span>
+                    <span class="block b-low-1"></span>
+                    <span class="block b-low-2"></span>
+                    <span class="block b-park-1"></span>
+                    <span class="block b-park-2"></span>
+                    <span class="block b-tree-1"></span>
+                    <span class="block b-tree-2"></span>
+                    <span class="block b-tree-3"></span>
+                </div>
 
-                <div class="street-lines">
+                <div class="street-lines" aria-hidden="true">
                     <i></i><i></i><i></i><i></i>
                 </div>
 
-                <div class="map-pin pin-one">⌖</div>
-                <div class="map-pin pin-two">⌖</div>
-                <div class="map-pin pin-three">⌖</div>
+                <button
+                    type="button"
+                    class="map-pin pin-one is-selected"
+                    data-title="⌖ Pothole &amp; Road"
+                    data-desc="Report broken road surfaces, deep potholes, or damaged stretches."
+                    aria-label="Preview Pothole and Road report"
+                >⌖</button>
+
+                <button
+                    type="button"
+                    class="map-pin pin-two"
+                    data-title="⌖ Streetlight"
+                    data-desc="Report dark streets, flickering bulbs, or non-working lamps."
+                    aria-label="Preview Streetlight report"
+                >⌖</button>
+
+                <button
+                    type="button"
+                    class="map-pin pin-three"
+                    data-title="⌖ Waste &amp; Drainage"
+                    data-desc="Report garbage piles, overflowing bins, water leaks, or waterlogging."
+                    aria-label="Preview Waste and Drainage report"
+                >⌖</button>
 
                 <div class="art-bottom">
-                    <span>Better streets begin<br>with a report.</span>
+                    <div class="pin-preview">
+                        <strong id="heroPinTitle">⌖ Pothole &amp; Road</strong>
+                        <span id="heroPinDesc">Report broken road surfaces, deep potholes, or damaged stretches.</span>
+                    </div>
                     <b>✳</b>
                 </div>
             </div>
 
-            <div class="floating-tag">Your city. Your voice.</div>
+            <a
+                class="floating-tag"
+                href="{{ url_for('report') if session.get('user_id') else url_for('account') }}"
+            >
+                ⌖ Pin what you want to report →
+            </a>
         </div>
     </section>
 
@@ -114,47 +153,47 @@
         </div>
 
         <div class="issue-grid">
-            <article class="issue-card">
+            <a class="issue-card" href="{{ url_for('report') if session.get('user_id') else url_for('account') }}">
                 <span>01 / ROAD</span>
-                <b>⌁</b>
+                <b>⌖</b>
                 <h3>Potholes</h3>
                 <p>Damaged roads and dangerous potholes.</p>
-            </article>
+            </a>
 
-            <article class="issue-card">
+            <a class="issue-card" href="{{ url_for('report') if session.get('user_id') else url_for('account') }}">
                 <span>02 / LIGHT</span>
-                <b>☼</b>
+                <b>⌖</b>
                 <h3>Streetlights</h3>
                 <p>Streetlights that are not working.</p>
-            </article>
+            </a>
 
-            <article class="issue-card">
+            <a class="issue-card" href="{{ url_for('report') if session.get('user_id') else url_for('account') }}">
                 <span>03 / WASTE</span>
-                <b>♧</b>
+                <b>⌖</b>
                 <h3>Garbage</h3>
                 <p>Illegal dumping and waste problems.</p>
-            </article>
+            </a>
 
-            <article class="issue-card">
+            <a class="issue-card" href="{{ url_for('report') if session.get('user_id') else url_for('account') }}">
                 <span>04 / WATER</span>
-                <b>≈</b>
+                <b>⌖</b>
                 <h3>Water leakage</h3>
                 <p>Leaking pipes and water wastage.</p>
-            </article>
+            </a>
 
-            <article class="issue-card">
+            <a class="issue-card" href="{{ url_for('report') if session.get('user_id') else url_for('account') }}">
                 <span>05 / ROADS</span>
-                <b>▤</b>
+                <b>⌖</b>
                 <h3>Damaged roads</h3>
                 <p>Broken surfaces and unsafe streets.</p>
-            </article>
+            </a>
 
-            <article class="issue-card">
+            <a class="issue-card" href="{{ url_for('report') if session.get('user_id') else url_for('account') }}">
                 <span>06 / DRAINAGE</span>
-                <b>⌁</b>
+                <b>⌖</b>
                 <h3>Waterlogging</h3>
                 <p>Water accumulation in public areas.</p>
-            </article>
+            </a>
         </div>
     </section>
 
@@ -170,7 +209,7 @@
             we can work together towards a cleaner and smarter Kalaburagi.
         </p>
 
-        <a class="btn btn-light"
+        <a class="btn btn-primary"
            href="{{ url_for('report') if session.get('user_id') else url_for('account') }}">
             Take action <span>→</span>
         </a>
@@ -189,6 +228,23 @@
         Administration portal ↗
     </a>
 </footer>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const pins = document.querySelectorAll(".hero-art .map-pin");
+    const titleEl = document.getElementById("heroPinTitle");
+    const descEl = document.getElementById("heroPinDesc");
+
+    pins.forEach((pin) => {
+        pin.addEventListener("click", () => {
+            pins.forEach((p) => p.classList.remove("is-selected"));
+            pin.classList.add("is-selected");
+            if (titleEl) titleEl.textContent = pin.dataset.title || "";
+            if (descEl) descEl.textContent = pin.dataset.desc || "";
+        });
+    });
+});
+</script>
 
 </body>
 </html>
