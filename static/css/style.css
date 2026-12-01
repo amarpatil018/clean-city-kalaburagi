@@ -861,6 +861,36 @@ textarea {
 
 /* COMPLAINT HISTORY */
 
+.history-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.filter-chip {
+    border: 1px solid var(--line);
+    background: var(--white);
+    color: #52645b;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-chip:hover {
+    border-color: var(--green);
+    color: var(--green);
+}
+
+.filter-chip.is-active {
+    background: var(--green);
+    border-color: var(--green);
+    color: var(--white);
+}
+
 .history-list {
     display: grid;
     gap: 14px;
@@ -870,10 +900,18 @@ textarea {
     background: white;
     border: 1px solid var(--line);
     padding: 22px;
-    border-radius: 8px;
+    border-radius: 10px;
     display: flex;
     justify-content: space-between;
     gap: 20px;
+    box-shadow: 0 6px 20px rgba(23, 43, 36, 0.04);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.history-card:hover {
+    transform: translateY(-2px);
+    border-color: #c5d9cd;
+    box-shadow: 0 12px 26px rgba(23, 43, 36, 0.07);
 }
 
 .history-main {
@@ -885,6 +923,19 @@ textarea {
     height: 120px;
     object-fit: cover;
     border-radius: 6px;
+}
+
+.history-photo-link {
+    flex-shrink: 0;
+    display: block;
+}
+
+.history-photo-link img {
+    transition: transform 0.16s ease;
+}
+
+.history-photo-link:hover img {
+    transform: scale(1.03);
 }
 
 .history-meta {
@@ -911,6 +962,13 @@ textarea {
     color: var(--muted);
     font-size: 10px;
     margin-top: 10px;
+}
+
+.history-submeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
 }
 
 /* COMPLAINT STATUS LABELS */
@@ -942,6 +1000,7 @@ textarea {
     padding: 70px 20px;
     background: white;
     border: 1px dashed #cbd8cf;
+    border-radius: 10px;
 }
 
 .empty-state > span {
@@ -1283,6 +1342,47 @@ textarea {
     line-height: 1.5;
     margin-top: 4px;
     max-width: 280px;
+}
+
+.col-photo {
+    width: 84px;
+}
+
+.register-thumb {
+    width: 68px;
+    height: 52px;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    display: block;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.register-thumb:hover {
+    transform: scale(1.06);
+    box-shadow: 0 6px 14px rgba(23, 43, 36, 0.14);
+}
+
+.no-photo {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--muted);
+    background: #f3f6f4;
+    padding: 6px 8px;
+    border-radius: 6px;
+}
+
+.timestamp-text {
+    color: #88978f !important;
+    font-size: 11px !important;
+    margin-top: 6px !important;
+}
+
+.col-location {
+    max-width: 190px;
+    color: #46584f;
+    font-size: 12px;
+    line-height: 1.45;
 }
 
 .admin-page .status {
