@@ -861,11 +861,20 @@ textarea {
 
 /* COMPLAINT HISTORY */
 
+.history-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
 .history-toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 18px;
+    margin-bottom: 0;
 }
 
 .filter-chip {
@@ -889,6 +898,35 @@ textarea {
     background: var(--green);
     border-color: var(--green);
     color: var(--white);
+}
+
+.history-search {
+    flex: 1;
+    min-width: 220px;
+    max-width: 320px;
+    border: 1px solid #d7e2db;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 12px;
+    background: var(--white);
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.history-search:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(23, 107, 75, 0.12);
+}
+
+.complaint-id {
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--green);
+}
+
+.history-card[hidden] {
+    display: none;
 }
 
 .history-list {
@@ -1320,12 +1358,21 @@ textarea {
     vertical-align: top;
 }
 
+.admin-page tbody tr {
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
 .admin-page tbody tr:last-child td {
     border-bottom: none;
 }
 
 .admin-page tbody tr:hover {
-    background-color: #f9fcfa;
+    background-color: #f1f7f4;
+}
+
+.admin-page tbody tr.is-highlighted {
+    background-color: var(--mint);
+    box-shadow: inset 3px 0 0 var(--green);
 }
 
 .admin-page td b {

@@ -55,6 +55,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const refreshButton =
         document.getElementById("refreshBtn");
 
+    const resultCount =
+        document.getElementById("resultCount");
+
     // Marker colours based on complaint status.
     const colors = {
         "Pending": "#d97706",
@@ -103,6 +106,31 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
+    // Highlight and scroll to a matching complaint row when its map marker is clicked.
+    function focusComplaintRow(complaintId) {
+
+        const rows = document.querySelectorAll("#complaintRows tr[data-id]");
+        rows.forEach(function (r) {
+            r.classList.remove("is-highlighted");
+        });
+
+        const targetRow = Array.from(rows).find(function (row) {
+            return String(row.dataset.complaintId || "") === String(complaintId);
+        });
+
+        if (!targetRow) {
+            return;
+        }
+
+        targetRow.hidden = false;
+        targetRow.classList.add("is-highlighted");
+        targetRow.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+    }
+
+
     // Draw complaint markers on the map.
     function renderMarkers(fitMap = false) {
 
@@ -113,6 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
         complaints.forEach(function (complaint) {
 
             if (
+                categoryFilter &&
                 categoryFilter.value !== "All" &&
                 complaint.category !== categoryFilter.value
             ) {
@@ -120,6 +149,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             if (
+                statusFilter &&
                 statusFilter.value !== "All" &&
                 complaint.status !== statusFilter.value
             ) {
@@ -174,6 +204,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             marker.bindPopup(popup);
 
+            marker.on("click", function () {
+                focusComplaintRow(complaint.id);
+            });
+
             bounds.push(point);
         });
 
@@ -206,8 +240,11 @@ document.addEventListener("DOMContentLoaded", function () {
                     return;
                 }
 
-                row.dataset.id =
-                    row.querySelector("td b")?.textContent || "";
+                const titleText = row.querySelector("td b")?.textContent || "";
+                const idMatch = titleText.match(/#(\d+)/);
+
+                row.dataset.id = titleText;
+                row.dataset.complaintId = idMatch ? idMatch[1] : "";
 
                 row.dataset.search =
                     row.textContent.toLowerCase();
@@ -219,30 +256,45 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    // Search and filter the complaint table.
+    // Search and filter the complaint table and update count.
     function renderTable() {
 
         const searchTerm =
-            (searchInput.value || "").toLowerCase();
+            (searchInput ? searchInput.value : "").trim().toLowerCase();
 
         const selectedStatus =
-            tableStatus.value;
+            tableStatus ? tableStatus.value : "All";
 
-        document
-            .querySelectorAll("#complaintRows tr[data-id]")
-            .forEach(function (row) {
+        const rows = Array.from(
+            document.querySelectorAll("#complaintRows tr[data-id]")
+        );
 
-                const matchesSearch =
-                    row.dataset.search.includes(searchTerm);
+        let visibleCount = 0;
 
-                const matchesStatus =
-                    selectedStatus === "All" ||
-                    row.dataset.status === selectedStatus;
+        rows.forEach(function (row) {
 
-                row.hidden = !(
-                    matchesSearch && matchesStatus
-                );
-            });
+            const matchesSearch =
+                !searchTerm ||
+                (row.dataset.search || "").includes(searchTerm);
+
+            const matchesStatus =
+                selectedStatus === "All" ||
+                row.dataset.status === selectedStatus;
+
+            const show = matchesSearch && matchesStatus;
+
+            row.hidden = !show;
+            if (show) {
+                visibleCount += 1;
+            }
+        });
+
+        if (resultCount && rows.length > 0) {
+            resultCount.textContent =
+                visibleCount === rows.length
+                    ? `${rows.length} ${rows.length === 1 ? "report" : "reports"}`
+                    : `${visibleCount} of ${rows.length} reports`;
+        }
     }
 
 
@@ -253,24 +305,64 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        document.getElementById("statTotal").textContent =
-            stats.total;
+        const totalEl = document.getElementById("statTotal");
+        const pendingEl = document.getElementById("statPending");
+        const progressEl = document.getElementById("statProgress");
+        const resolvedEl = document.getElementById("statResolved");
 
-        document.getElementById("statPending").textContent =
-            stats.pending;
+        if (totalEl) totalEl.textContent = stats.total ?? 0;
+        if (pendingEl) pendingEl.textContent = stats.pending ?? 0;
+        if (progressEl) progressEl.textContent = stats.progress ?? 0;
+        if (resolvedEl) resolvedEl.textContent = stats.resolved ?? 0;
+    }
 
-        document.getElementById("statProgress").textContent =
-            stats.progress;
 
-        document.getElementById("statResolved").textContent =
-            stats.resolved;
+    // Keep existing table rows' status badges & data attributes aligned with latest API data.
+    function syncExistingRows(items) {
+
+        const byId = new Map();
+        items.forEach(function (item) {
+            byId.set(String(item.id), item);
+        });
+
+        document
+            .querySelectorAll("#complaintRows tr[data-complaint-id]")
+            .forEach(function (row) {
+                const updated = byId.get(row.dataset.complaintId);
+                if (!updated) {
+                    return;
+                }
+
+                row.dataset.status = updated.status;
+
+                const badge = row.querySelector(".status");
+                if (badge) {
+                    const slug = String(updated.status || "Pending")
+                        .toLowerCase()
+                        .trim()
+                        .replace(/\s+/g, "-");
+                    badge.className = `status status-${slug}`;
+                    badge.textContent = updated.status;
+                }
+
+                const select = row.querySelector(".status-form select[name='status']");
+                if (select && document.activeElement !== select) {
+                    select.value = updated.status;
+                }
+            });
+
+        renderTable();
     }
 
 
     // Fetch fresh complaint data from Flask.
     function refreshData() {
 
-        fetch("/api/complaints", {
+        if (refreshButton) {
+            refreshButton.disabled = true;
+        }
+
+        return fetch("/api/complaints", {
             headers: {
                 "Accept": "application/json"
             }
@@ -292,6 +384,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
             updateStatistics(data.stats);
 
+            syncExistingRows(complaints);
+
             renderMarkers(false);
 
         })
@@ -302,6 +396,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Live refresh unavailable:",
                 error
             );
+
+        })
+
+        .finally(function () {
+
+            if (refreshButton) {
+                refreshButton.disabled = false;
+            }
 
         });
     }
@@ -316,38 +418,48 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // Map filters.
-    categoryFilter.addEventListener(
-        "change",
-        function () {
-            renderMarkers(true);
-        }
-    );
+    if (categoryFilter) {
+        categoryFilter.addEventListener(
+            "change",
+            function () {
+                renderMarkers(true);
+            }
+        );
+    }
 
-    statusFilter.addEventListener(
-        "change",
-        function () {
-            renderMarkers(true);
-        }
-    );
+    if (statusFilter) {
+        statusFilter.addEventListener(
+            "change",
+            function () {
+                renderMarkers(true);
+            }
+        );
+    }
 
 
     // Table filters.
-    searchInput.addEventListener(
-        "input",
-        renderTable
-    );
+    if (searchInput) {
+        searchInput.addEventListener(
+            "input",
+            renderTable
+        );
+    }
 
-    tableStatus.addEventListener(
-        "change",
-        renderTable
-    );
+    if (tableStatus) {
+        tableStatus.addEventListener(
+            "change",
+            renderTable
+        );
+    }
 
 
     // Manual refresh.
-    refreshButton.addEventListener(
-        "click",
-        refreshData
-    );
+    if (refreshButton) {
+        refreshButton.addEventListener(
+            "click",
+            refreshData
+        );
+    }
 
 
     // Automatic refresh every 20 seconds.
