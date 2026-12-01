@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Access | Clean City Kalaburagi</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body class="account-page">
+
+    <main class="account-container">
+
+        <section class="account-card">
+
+            <a href="{{ url_for('home') }}" class="account-brand">
+                <span class="brand-icon">🌿</span>
+                <span>
+                    <strong>CLEAN CITY</strong>
+                    <small>KALABURAGI</small>
+                </span>
+            </a>
+
+            <div class="account-heading">
+                <p class="account-eyebrow">WELCOME TO CLEAN CITY</p>
+                <h1>Make Our City Better.</h1>
+                <p>Report issues. Support your community. Build a cleaner city.</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="account-alert {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <div class="account-role-switch">
+                <button type="button"
+                        class="role-button"
+                        id="citizen-role">
+                    Citizen
+                </button>
+
+                <button type="button"
+                        class="role-button"
+                        id="admin-role">
+                    Admin
+                </button>
+            </div>
+
+            <!-- CITIZEN SECTION -->
+
+            <section id="citizen-panel">
+
+                <div class="account-mode-switch">
+                    <button type="button" id="show-login">
+                        Login
+                    </button>
+
+                    <button type="button" id="show-register">
+                        Register
+                    </button>
+                </div>
+
+                <!-- CITIZEN LOGIN -->
+
+                <form method="POST"
+                      action="{{ url_for('account') }}"
+                      id="citizen-login-form">
+
+                    <input type="hidden" name="role" value="citizen">
+                    <input type="hidden" name="action" value="login">
+
+                    <label>Email Address</label>
+                    <input type="email"
+                           name="email"
+                           placeholder="Enter your email"
+                           required>
+
+                    <label>Password</label>
+                    <input type="password"
+                           name="password"
+                           placeholder="Enter your password"
+                           required>
+
+                    <button type="submit" class="account-submit">
+                        Login as Citizen
+                    </button>
+                </form>
+
+                <!-- CITIZEN REGISTRATION -->
+
+                <form method="POST"
+                      action="{{ url_for('account') }}"
+                      id="citizen-register-form">
+
+                    <input type="hidden" name="role" value="citizen">
+                    <input type="hidden" name="action" value="register">
+
+                    <label>Full Name</label>
+                    <input type="text"
+                           name="name"
+                           placeholder="Enter your full name"
+                           required>
+
+                    <label>Email Address</label>
+                    <input type="email"
+                           name="email"
+                           placeholder="Enter your email"
+                           required>
+
+                    <label>Create Password</label>
+                    <input type="password"
+                           name="password"
+                           placeholder="Minimum 8 characters"
+                           minlength="8"
+                           required>
+
+                    <button type="submit" class="account-submit">
+                        Register Now
+                    </button>
+                </form>
+
+            </section>
+
+            <!-- ADMIN SECTION -->
+
+            <section id="admin-panel">
+
+                <div class="admin-welcome">
+                    <span>🔐</span>
+                    <h2>Administrator Access</h2>
+                    <p>Sign in to manage citizen complaints.</p>
+                </div>
+
+                <form method="POST"
+                      action="{{ url_for('account') }}">
+
+                    <input type="hidden" name="role" value="admin">
+                    <input type="hidden" name="action" value="login">
+
+                    <label>Admin Username</label>
+                    <input type="text"
+                           name="username"
+                           placeholder="Enter admin username"
+                           required>
+
+                    <label>Admin Password</label>
+                    <input type="password"
+                           name="password"
+                           placeholder="Enter admin password"
+                           required>
+
+                    <button type="submit" class="account-submit">
+                        Login to Admin Dashboard
+                    </button>
+                </form>
+
+            </section>
+
+            <div class="account-footer">
+                <a href="{{ url_for('home') }}">← Back to Home</a>
+                <p>Clean City Kalaburagi © 2026</p>
+            </div>
+
+        </section>
+
+        <aside class="account-side">
+            <div class="side-content">
+                <span class="side-leaf">🌱</span>
+                <h2>A Cleaner City Starts With Us.</h2>
+                <p>
+                    Every report matters. Together, we can make
+                    Kalaburagi cleaner, safer and better.
+                </p>
+                <div class="side-line"></div>
+                <small>REPORT · RESPOND · RESOLVE</small>
+            </div>
+        </aside>
+
+    </main>
+
+    <script>
+        const citizenRole = document.getElementById("citizen-role");
+        const adminRole = document.getElementById("admin-role");
+
+        const citizenPanel = document.getElementById("citizen-panel");
+        const adminPanel = document.getElementById("admin-panel");
+
+        const loginButton = document.getElementById("show-login");
+        const registerButton = document.getElementById("show-register");
+
+        const loginForm = document.getElementById("citizen-login-form");
+        const registerForm = document.getElementById("citizen-register-form");
+
+        function showCitizen() {
+            citizenPanel.style.display = "block";
+            adminPanel.style.display = "none";
+
+            citizenRole.classList.add("active");
+            adminRole.classList.remove("active");
+        }
+
+        function showAdmin() {
+            citizenPanel.style.display = "none";
+            adminPanel.style.display = "block";
+
+            adminRole.classList.add("active");
+            citizenRole.classList.remove("active");
+        }
+
+        function showLogin() {
+            loginForm.style.display = "block";
+            registerForm.style.display = "none";
+
+            loginButton.classList.add("active");
+            registerButton.classList.remove("active");
+        }
+
+        function showRegister() {
+            loginForm.style.display = "none";
+            registerForm.style.display = "block";
+
+            registerButton.classList.add("active");
+            loginButton.classList.remove("active");
+        }
+
+        citizenRole.addEventListener("click", showCitizen);
+        adminRole.addEventListener("click", showAdmin);
+
+        loginButton.addEventListener("click", showLogin);
+        registerButton.addEventListener("click", showRegister);
+
+        const initialRole = {{ selected_role | tojson }};
+        const initialMode = {{ selected_mode | tojson }};
+
+        if (initialRole === "admin") {
+            showAdmin();
+        } else {
+            showCitizen();
+
+            if (initialMode === "register") {
+                showRegister();
+            } else {
+                showLogin();
+            }
+        }
+    </script>
+
+</body>
+</html>
