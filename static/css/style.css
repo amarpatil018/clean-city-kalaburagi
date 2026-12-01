@@ -1108,3 +1108,314 @@ textarea:focus {
     margin-bottom: 8px;
     z-index: 1;
 }
+
+/* =====================================
+   COMMON CLEAN CITY ACCOUNT PAGE
+===================================== */
+
+.account-page {
+    min-height: 100vh;
+    margin: 0;
+    padding: 35px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #e9f8ed, #f5fbf6, #e0f2e5);
+    font-family: Arial, sans-serif;
+    box-sizing: border-box;
+}
+
+.account-page * {
+    box-sizing: border-box;
+}
+
+.account-container {
+    width: 100%;
+    max-width: 1050px;
+    min-height: 650px;
+    display: grid;
+    grid-template-columns: 1fr 0.85fr;
+    background: #ffffff;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 18px 55px rgba(22, 75, 42, 0.13);
+}
+
+.account-card {
+    padding: 42px;
+}
+
+.account-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: #14532d;
+    text-decoration: none;
+}
+
+.brand-icon {
+    font-size: 34px;
+}
+
+.account-brand strong,
+.account-brand small {
+    display: block;
+}
+
+.account-brand strong {
+    font-size: 19px;
+    letter-spacing: 1px;
+}
+
+.account-brand small {
+    margin-top: 4px;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: #63816b;
+}
+
+.account-heading {
+    margin: 35px 0 24px;
+}
+
+.account-eyebrow {
+    color: #168348;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.account-heading h1 {
+    margin: 10px 0;
+    color: #163d28;
+    font-size: 31px;
+}
+
+.account-heading p {
+    color: #748579;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.account-role-switch,
+.account-mode-switch {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.role-button,
+.account-mode-switch button {
+    flex: 1;
+    padding: 12px;
+    border: 1px solid #dcebe0;
+    border-radius: 9px;
+    background: #f5faf6;
+    color: #42644d;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.role-button:hover,
+.account-mode-switch button:hover {
+    border-color: #239653;
+    color: #16723c;
+}
+
+.role-button.active,
+.account-mode-switch button.active {
+    background: #187a40;
+    border-color: #187a40;
+    color: #ffffff;
+    box-shadow: 0 5px 14px rgba(24, 122, 64, 0.18);
+}
+
+#citizen-panel,
+#admin-panel {
+    width: 100%;
+}
+
+#admin-panel {
+    display: none;
+}
+
+#citizen-register-form {
+    display: none;
+}
+
+.account-page label {
+    display: block;
+    margin: 15px 0 7px;
+    color: #294b34;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.account-page input {
+    width: 100%;
+    padding: 14px 15px;
+    border: 1.5px solid #d6e5da;
+    border-radius: 9px;
+    background: #fbfefb;
+    color: #193b26;
+    font-size: 14px;
+    outline: none;
+    transition: 0.25s;
+}
+
+.account-page input::placeholder {
+    color: #a0b1a4;
+}
+
+.account-page input:focus {
+    border-color: #238bce;
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(35, 139, 206, 0.12);
+}
+
+.account-submit {
+    width: 100%;
+    margin-top: 23px;
+    padding: 15px;
+    border: none;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #168044, #239b55);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.account-submit:hover {
+    background: linear-gradient(135deg, #116536, #187c43);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(24, 122, 64, 0.2);
+}
+
+.admin-welcome {
+    margin: 18px 0 20px;
+    text-align: center;
+}
+
+.admin-welcome span {
+    font-size: 35px;
+}
+
+.admin-welcome h2 {
+    color: #17442b;
+    font-size: 21px;
+}
+
+.admin-welcome p {
+    color: #7a8c7e;
+    font-size: 13px;
+}
+
+.account-alert {
+    padding: 12px 14px;
+    margin: 12px 0;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.account-alert.success {
+    background: #e8f7ed;
+    color: #176b37;
+}
+
+.account-alert.error {
+    background: #fff0ef;
+    color: #b42318;
+}
+
+.account-footer {
+    margin-top: 28px;
+    text-align: center;
+}
+
+.account-footer a {
+    color: #197a43;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.account-footer p {
+    color: #9aaa9e;
+    font-size: 11px;
+    margin-top: 17px;
+}
+
+.account-side {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 45px;
+    background: linear-gradient(145deg, #155b34, #21864c);
+    color: #ffffff;
+}
+
+.side-content {
+    max-width: 320px;
+}
+
+.side-leaf {
+    font-size: 55px;
+}
+
+.side-content h2 {
+    font-size: 34px;
+    line-height: 1.25;
+    margin: 22px 0;
+}
+
+.side-content p {
+    color: #d8f0df;
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+.side-line {
+    width: 55px;
+    height: 4px;
+    margin: 30px 0 18px;
+    border-radius: 5px;
+    background: #a9e8b8;
+}
+
+.side-content small {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #d4f1dc;
+}
+
+@media (max-width: 800px) {
+    .account-container {
+        max-width: 520px;
+        grid-template-columns: 1fr;
+    }
+
+    .account-side {
+        display: none;
+    }
+
+    .account-card {
+        padding: 30px 24px;
+    }
+}
+
+@media (max-width: 420px) {
+    .account-page {
+        padding: 12px;
+    }
+
+    .account-card {
+        padding: 25px 18px;
+    }
+
+    .account-heading h1 {
+        font-size: 26px;
+    }
+}
