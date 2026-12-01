@@ -1,148 +1,101 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Clean City | My Complaints</title>
+    <title>My Complaints | Clean City</title>
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
-<body class="admin-page">
+<body>
 
-    <!-- NAVIGATION -->
-    <header class="admin-navbar">
+<header class="site-header">
+    <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-mark">✳</span>
+        <span><b>CLEAN CITY</b><small>KALABURAGI</small></span>
+    </a>
 
-        <div class="admin-logo">
-            CLEAN <span>CITY</span>
-        </div>
+    <nav>
+        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('report') }}">Report issue</a>
+        <a href="{{ url_for('logout') }}">Logout</a>
+    </nav>
+</header>
 
-        <nav>
-            <a href="{{ url_for('home') }}">Home</a>
-            <a href="{{ url_for('report') }}">Report Issue</a>
-            <a href="{{ url_for('my_complaints') }}">My Complaints</a>
-            <a href="{{ url_for('logout') }}" class="admin-logout">Logout</a>
-        </nav>
+<main class="form-page">
 
-    </header>
+    <div class="page-intro">
+        <span class="eyebrow">YOUR CIVIC CONTRIBUTION</span>
 
+        <h1>My <em>complaints.</em></h1>
 
-    <main class="admin-container">
+        <p>
+            Welcome, {{ user_name }}.
+            Here you can follow the progress of the issues you reported.
+        </p>
+    </div>
 
-        <!-- PAGE HEADING -->
-        <section class="admin-heading">
+    <div class="history-list">
 
-            <span class="eyebrow">
-                CITIZEN PORTAL
-            </span>
+        {% for c in complaints %}
 
-            <h1>My Reported Issues</h1>
+            <article class="history-card">
 
-            <p>
-                Welcome, {{ user_name }}. Track the status of civic problems
-                you have reported in Kalaburagi.
-            </p>
+                <div class="history-main">
 
-        </section>
+                    <div class="history-meta">
+                        <span>COMPLAINT #{{ c.id }}</span>
 
+                        <span class="status status-{{ c.status|lower|replace(' ', '-') }}">
+                            {{ c.status }}
+                        </span>
+                    </div>
 
-        <!-- FLASH MESSAGES -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% for category, message in messages %}
-                <div class="flash-message">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        {% endwith %}
+                    <h3>{{ c.category }}</h3>
 
+                    <p>{{ c.description }}</p>
 
-        <!-- CITIZEN COMPLAINTS LIST -->
-        <section class="complaints-section">
-
-            <h2>Your Complaint History ({{ complaints | length }})</h2>
-
-            {% if complaints %}
-
-                <div class="complaint-list">
-
-                    {% for complaint in complaints %}
-
-                        <article class="complaint-card">
-
-                            <div class="complaint-info">
-
-                                <h3>{{ complaint.category }}</h3>
-
-                                <p>
-                                    {{ complaint.description }}
-                                </p>
-
-                                <p>
-                                    <strong>Complaint ID:</strong>
-                                    #{{ complaint.id }}
-                                </p>
-
-                                <p>
-                                    <strong>Location:</strong>
-                                    {{ complaint.location or 'Not available' }}
-                                </p>
-
-                                <p>
-                                    <strong>Submitted On:</strong>
-                                    {{ complaint.created_at }}
-                                </p>
-
-                                <p>
-                                    <strong>Current Status:</strong>
-                                    <span class="status-label">
-                                        {{ complaint.status }}
-                                    </span>
-                                </p>
-
-                            </div>
-
-                            <div class="complaint-photo">
-
-                                {% if complaint.photo %}
-
-                                    <img
-                                        src="{{ url_for('static', filename='uploads/' + complaint.photo) }}"
-                                        alt="Complaint photograph">
-
-                                {% else %}
-
-                                    <div class="no-photo">
-                                        No photograph uploaded
-                                    </div>
-
-                                {% endif %}
-
-                            </div>
-
-                        </article>
-
-                    {% endfor %}
+                    <small>
+                        {{ c.created_at }} · Location: {{ c.location }}
+                    </small>
 
                 </div>
 
-            {% else %}
+                {% if c.photo %}
+                    <img
+                        src="{{ url_for('static', filename='uploads/' + c.photo) }}"
+                        alt="Complaint photo"
+                    >
+                {% endif %}
 
-                <p class="empty-message">
-                    You haven't reported any issues yet.
+            </article>
+
+        {% else %}
+
+            <div class="empty-state">
+                <span>✳</span>
+                <h2>No complaints yet</h2>
+
+                <p>
+                    When you report a civic issue, it will appear here.
                 </p>
 
-                <a href="{{ url_for('report') }}" class="primary-button">
-                    Report Your First Issue
+                <a class="btn btn-primary" href="{{ url_for('report') }}">
+                    Report your first issue →
                 </a>
+            </div>
 
-            {% endif %}
+        {% endfor %}
 
-        </section>
+    </div>
+</main>
 
-    </main>
+<footer class="site-footer">
+    <span>© 2026 Clean City Kalaburagi</span>
+    <a href="{{ url_for('home') }}">Back to home ↑</a>
+</footer>
 
 </body>
 </html>

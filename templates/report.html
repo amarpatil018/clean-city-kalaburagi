@@ -4,127 +4,220 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Report an Issue | Clean City</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
-<body class="auth-body">
 
-    <div class="auth-container report-picker-container">
-        <div class="auth-card">
-            <h1 class="auth-logo">CLEAN CITY</h1>
-            <p class="auth-subtitle">Report a problem in Kalaburagi</p>
+<body>
 
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% for category, message in messages %}
-                    <div class="message {{ category }}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endwith %}
+<header class="site-header">
+    <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-mark">✳</span>
+        <span><b>CLEAN CITY</b><small>KALABURAGI</small></span>
+    </a>
 
-            <form action="{{ url_for('report') }}" method="POST"
-                  enctype="multipart/form-data">
+    <nav>
+        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('my_complaints') }}">My complaints</a>
+        <a href="{{ url_for('logout') }}">Logout</a>
+    </nav>
+</header>
 
-                <label for="category">Issue Category</label>
-                <select id="category" name="category" required>
-                    <option value="">Select an issue</option>
-                    <option value="Pothole">Pothole</option>
-                    <option value="Streetlight">Streetlight not working</option>
-                    <option value="Garbage">Garbage dumping</option>
-                    <option value="Water Leakage">Water leakage</option>
-                    <option value="Damaged Road">Damaged road</option>
-                    <option value="Waterlogging">Waterlogging</option>
-                </select>
+<main class="form-page">
 
-                <label for="description">Describe the Problem</label>
-                <textarea id="description" name="description" rows="4"
-                          placeholder="Explain the issue..." required></textarea>
-
-                <label for="photo">Upload Photograph</label>
-                <input id="photo" type="file" name="photo"
-                       accept="image/*" required>
-
-                <label for="location">Your Location (Click Map or Use GPS)</label>
-                <input type="text" id="location"
-                       name="location" placeholder="Click on the map or use Detect My Location"
-                       readonly required>
-
-                <div class="location-actions">
-                    <button type="button" onclick="getLocation()">
-                        Detect My Location
-                    </button>
-                </div>
-
-                <div id="report-map" aria-label="Select issue location on Kalaburagi map"></div>
-
-                <button type="submit" class="auth-button">Submit Complaint</button>
-            </form>
-
-            <p class="back-home"><a href="{{ url_for('home') }}">Back to Home</a></p>
-        </div>
+    <div class="page-intro">
+        <span class="eyebrow">MAKE YOUR CITY BETTER</span>
+        <h1>Report an <em>issue.</em></h1>
+        <p>
+            Share the details below. Your location helps the right team
+            understand where support is needed.
+        </p>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-        const KALABURAGI_COORDS = [17.3297, 76.8343];
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert {{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
 
-        const reportMap = L.map("report-map").setView(KALABURAGI_COORDS, 13);
+    <form class="report-form"
+          method="POST"
+          enctype="multipart/form-data">
 
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            attribution: "&copy; OpenStreetMap contributors"
-        }).addTo(reportMap);
+        <div class="form-grid">
 
-        let pinMarker = null;
+            <div>
+                <label for="category">Issue category</label>
 
-        function setPinLocation(lat, lng, zoomLevel = null) {
-            const formattedCoords = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-            document.getElementById("location").value = formattedCoords;
+                <select id="category" name="category" required>
+                    <option value="">Choose a category</option>
+                    <option value="Pothole">Pothole</option>
+                    <option value="Streetlight">Streetlight</option>
+                    <option value="Garbage">Garbage</option>
+                    <option value="Water Leakage">Water Leakage</option>
+                    <option value="Damaged Road">Damaged Road</option>
+                    <option value="Waterlogging">Waterlogging</option>
+                </select>
+            </div>
 
-            if (pinMarker) {
-                pinMarker.setLatLng([lat, lng]);
-            } else {
-                pinMarker = L.marker([lat, lng], { draggable: true }).addTo(reportMap);
-                pinMarker.on("dragend", function (event) {
-                    const pos = event.target.getLatLng();
-                    document.getElementById("location").value =
-                        `${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`;
-                });
-            }
+            <div>
+                <label for="photo">Upload a photo</label>
 
-            if (zoomLevel !== null) {
-                reportMap.setView([lat, lng], zoomLevel);
-            }
+                <input
+                    id="photo"
+                    type="file"
+                    name="photo"
+                    accept="image/png,image/jpeg,image/gif,image/webp"
+                    required
+                >
+
+                <small class="help">
+                    PNG, JPG, GIF or WEBP · Maximum 8 MB
+                </small>
+            </div>
+
+        </div>
+
+        <label for="description">Describe the issue</label>
+
+        <textarea
+            id="description"
+            name="description"
+            rows="4"
+            maxlength="1500"
+            placeholder="Tell us what happened and any useful details..."
+            required
+        ></textarea>
+
+        <div class="location-heading">
+            <div>
+                <label>Pin the issue location</label>
+                <small class="help">
+                    Use your current location or click the map to place the pin.
+                </small>
+            </div>
+
+            <button class="btn btn-outline"
+                    type="button"
+                    id="locateBtn">
+                ◎ Use my location
+            </button>
+        </div>
+
+        <input
+            type="hidden"
+            id="location"
+            name="location"
+            required
+        >
+
+        <div id="report-map" class="report-map"></div>
+
+        <p id="location-status" class="help">
+            No location selected yet.
+        </p>
+
+        <button class="btn btn-primary" type="submit">
+            Submit complaint <span>→</span>
+        </button>
+
+    </form>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    const center = [17.3297, 76.8343];
+
+    const map = L.map("report-map").setView(center, 13);
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "© OpenStreetMap contributors"
+        }
+    ).addTo(map);
+
+    let marker = null;
+
+    const locationInput = document.getElementById("location");
+    const locationMessage = document.getElementById("location-status");
+
+    function setPin(latlng) {
+
+        if (marker) {
+            marker.setLatLng(latlng);
+        } else {
+            marker = L.marker(latlng, {
+                draggable: true
+            }).addTo(map);
+
+            marker.on("dragend", function () {
+                setPin(marker.getLatLng());
+            });
         }
 
-        reportMap.on("click", function (event) {
-            setPinLocation(event.latlng.lat, event.latlng.lng);
-        });
+        locationInput.value =
+            latlng.lat.toFixed(6) + "," +
+            latlng.lng.toFixed(6);
 
-        function getLocation() {
-            const locationField = document.getElementById("location");
+        locationMessage.textContent =
+            "Selected: " + locationInput.value;
+    }
+
+    map.on("click", function (event) {
+        setPin(event.latlng);
+    });
+
+    document.getElementById("locateBtn").addEventListener(
+        "click",
+        function () {
 
             if (!navigator.geolocation) {
-                alert("Geolocation is not supported by your browser. Click on the map to choose a location.");
+                locationMessage.textContent =
+                    "Location is not supported by this browser.";
                 return;
             }
 
-            locationField.value = "Detecting location...";
+            locationMessage.textContent =
+                "Finding your location…";
 
             navigator.geolocation.getCurrentPosition(
                 function (position) {
-                    setPinLocation(
+
+                    const point = [
                         position.coords.latitude,
-                        position.coords.longitude,
-                        15
-                    );
+                        position.coords.longitude
+                    ];
+
+                    map.setView(point, 17);
+
+                    setPin(L.latLng(point[0], point[1]));
                 },
+
                 function () {
-                    locationField.value = "";
-                    alert("Could not detect GPS location. Please click on the map to select a spot.");
+
+                    locationMessage.textContent =
+                        "Could not access location. Allow location permission or click the map.";
+                },
+
+                {
+                    enableHighAccuracy: true,
+                    timeout: 12000
                 }
             );
         }
-    </script>
+    );
+
+    setTimeout(function () {
+        map.invalidateSize();
+    }, 250);
+</script>
 
 </body>
 </html>

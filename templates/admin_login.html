@@ -3,59 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login | Clean City</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
+    <title>Admin Login | Clean City – Kalaburagi</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-
 <body class="auth-body">
 
     <div class="auth-container">
         <div class="auth-card">
 
+            <span class="auth-badge">Municipal Control Access</span>
             <h1 class="auth-logo">CLEAN CITY</h1>
-            <p class="auth-subtitle">Kalaburagi Administration</p>
+            <p class="auth-subtitle">Kalaburagi Administration Portal</p>
 
-            <h2>Admin Login</h2>
+            <h2>Admin Sign In</h2>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
-                {% for category, message in messages %}
-                    <p class="flash-message {{ category }}">
-                        {{ message }}
-                    </p>
-                {% endfor %}
+                {% if messages %}
+                    <div class="flash-stack">
+                        {% for category, message in messages %}
+                            <div class="flash-message flash-{{ category }}">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
             {% endwith %}
 
-            <form action="{{ url_for('admin_login') }}" method="POST">
+            <form action="{{ url_for('admin_login') }}" method="POST" class="auth-form">
 
-                <label for="username">Username</label>
-                <input
-                    id="username"
-                    type="text"
-                    name="username"
-                    placeholder="Enter admin username"
-                    autocomplete="username"
-                    required
-                >
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input
+                        id="username"
+                        type="text"
+                        name="username"
+                        placeholder="Enter admin username"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
 
-                <label for="password">Password</label>
-                <input
-                    id="password"
-                    type="password"
-                    name="password"
-                    placeholder="Enter admin password"
-                    autocomplete="current-password"
-                    required
-                >
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input
+                        id="password"
+                        type="password"
+                        name="password"
+                        placeholder="Enter admin password"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
 
-                <button type="submit">Login as Admin</button>
+                <button type="submit" class="btn btn-primary btn-full">Login to Dashboard</button>
 
             </form>
 
-            <p>
-                <a href="{{ url_for('home') }}">Back to Home</a>
-            </p>
+            <div class="auth-links">
+                <a href="{{ url_for('home') }}">Back to Citizen Home</a>
+            </div>
 
         </div>
     </div>
