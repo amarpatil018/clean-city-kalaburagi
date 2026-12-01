@@ -1,107 +1,29 @@
-
 from flask import (
-    Flask, render_template, request,
-    redirect, url_for, flash, session, Response
+    Flask, render_template, request, redirect, url_for,
+    flash, session, Response, jsonify
 )
+from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
+from functools import wraps
+from pathlib import Path
+from io import StringIO
 import sqlite3
 import os
 import uuid
 import csv
-from io import StringIO
-
-from werkzeug.security import (
-    generate_password_hash,
-    check_password_hash
-)
-from werkzeug.utils import secure_filename
 
 
-# ==================================================
-# FLASK CONFIGURATION
-# ==================================================
+# --------------------------------------------------
+# PROJECT CONFIGURATION
+# --------------------------------------------------
 
-app = Flask(__name__)
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE = BASE_DIR / "database.db"
 
-app.secret_key = os.environ.get(
-    "SECRET_KEY",
-    "clean-city-kalaburagi-dev-secret-key"
-)
-
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8 MB
-
-# Admin credentials
-# Default login:
-# Username: admin
-# Password: admin123
-#
-# You can change these using environment variables later.
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip()
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
-
-# Use absolute paths so Flask always uses the database and
-# uploads folder inside this project, even if launched elsewhere.
-BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-
-DATABASE = os.path.join(BASE_DIR, "database.db")
-UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
+UPLOAD_FOLDER = BASE_DIR / "static" / "uploads"
+UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
-
-app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
-
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
-
-# ==================================================
-# DATABASE CONNECTION
-# ==================================================
-
-def get_db_connection():
-    connection = sqlite3.connect(DATABASE)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
-
-
-# ==================================================
-# CREATE DATABASE TABLES
-# ==================================================
-
-def create_database():
-    connection = get_db_connection()
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL
-        )
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS complaints (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            category TEXT NOT NULL,
-            description TEXT NOT NULL,
-            photo TEXT NOT NULL,
-            location TEXT NOT NULL,
-            status TEXT DEFAULT 'Pending',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )
-    """)
-
-    connection.commit()
-    connection.close()
-
-
-# ==================================================
-# CONSTANTS AND HELPER FUNCTIONS
-# ==================================================
 
 ISSUE_CATEGORIES = {
     "Pothole",
@@ -118,489 +40,905 @@ COMPLAINT_STATUSES = {
     "Resolved"
 }
 
-
-def allowed_file(filename):
-    return (
-        bool(filename)
-        and "." in filename
-        and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
-    )
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip()
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
 
-def is_admin_authenticated():
-    return bool(session.get("is_admin"))
+# --------------------------------------------------
+# FLASK APP
+# --------------------------------------------------
+
+app = Flask(__name__)
+
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "replace-this-secret-before-deployment"
+)
+
+app.config.update(
+    UPLOAD_FOLDER=str(UPLOAD_FOLDER),
+    MAX_CONTENT_LENGTH=8 * 1024 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax"
+)
 
 
-def is_citizen_authenticated():
-    return bool(session.get("user_id"))
+# --------------------------------------------------
+# DATABASE CONNECTION
+# --------------------------------------------------
+
+def get_db_connection():
+    db = sqlite3.connect(str(DATABASE))
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    return db
+
+
+# --------------------------------------------------
+# DATABASE INITIALIZATION
+# --------------------------------------------------
+
+def create_database():
+    """Create missing tables and add missing optional columns."""
+
+    db = get_db_connection()
+
+    try:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password TEXT NOT NULL
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS complaints (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                category TEXT NOT NULL,
+                description TEXT NOT NULL,
+                photo TEXT NOT NULL,
+                location TEXT NOT NULL,
+                status TEXT DEFAULT 'Pending',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id)
+            )
+        """)
+
+        columns = {
+            row["name"]
+            for row in db.execute(
+                "PRAGMA table_info(complaints)"
+            ).fetchall()
+        }
+
+        if "status" not in columns:
+            db.execute("""
+                ALTER TABLE complaints
+                ADD COLUMN status TEXT DEFAULT 'Pending'
+            """)
+
+        if "created_at" not in columns:
+            db.execute("""
+                ALTER TABLE complaints
+                ADD COLUMN created_at TIMESTAMP
+            """)
+
+            db.execute("""
+                UPDATE complaints
+                SET created_at = CURRENT_TIMESTAMP
+                WHERE created_at IS NULL
+            """)
+
+        db.commit()
+
+    finally:
+        db.close()
+
+
+# --------------------------------------------------
+# LOGIN PROTECTION
+# --------------------------------------------------
+
+def citizen_required(function):
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+
+        if not session.get("user_id"):
+            flash(
+                "Please log in as a citizen to continue.",
+                "error"
+            )
+
+            return redirect(
+                url_for("account", role="citizen")
+            )
+
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+def admin_required(function):
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+
+        if not session.get("is_admin"):
+            flash(
+                "Please log in as an administrator.",
+                "error"
+            )
+
+            return redirect(
+                url_for("account", role="admin")
+            )
+
+        return function(*args, **kwargs)
+
+    return wrapper
 
 
 def account_redirect(role="citizen", mode="login"):
+
     return redirect(
-        url_for("account", role=role, mode=mode)
+        url_for(
+            "account",
+            role=role,
+            mode=mode
+        )
     )
 
 
-def get_complaint_statistics(connection):
-    total = connection.execute(
-        "SELECT COUNT(*) FROM complaints"
-    ).fetchone()[0]
+# --------------------------------------------------
+# DASHBOARD STATISTICS
+# --------------------------------------------------
 
-    pending = connection.execute(
-        "SELECT COUNT(*) FROM complaints WHERE status = 'Pending'"
-    ).fetchone()[0]
-
-    progress = connection.execute(
-        "SELECT COUNT(*) FROM complaints WHERE status = 'In Progress'"
-    ).fetchone()[0]
-
-    resolved = connection.execute(
-        "SELECT COUNT(*) FROM complaints WHERE status = 'Resolved'"
-    ).fetchone()[0]
-
-    categories = connection.execute("""
-        SELECT category, COUNT(*) AS count
-        FROM complaints
-        GROUP BY category
-        ORDER BY count DESC, category ASC
-    """).fetchall()
+def get_statistics(db):
 
     return {
-        "total": total,
-        "pending": pending,
-        "progress": progress,
-        "resolved": resolved,
-        "categories": categories
+        "total": db.execute(
+            "SELECT COUNT(*) FROM complaints"
+        ).fetchone()[0],
+
+        "pending": db.execute(
+            "SELECT COUNT(*) FROM complaints WHERE status='Pending'"
+        ).fetchone()[0],
+
+        "progress": db.execute(
+            "SELECT COUNT(*) FROM complaints WHERE status='In Progress'"
+        ).fetchone()[0],
+
+        "resolved": db.execute(
+            "SELECT COUNT(*) FROM complaints WHERE status='Resolved'"
+        ).fetchone()[0],
+
+        "categories": db.execute("""
+            SELECT category, COUNT(*) AS count
+            FROM complaints
+            GROUP BY category
+            ORDER BY count DESC
+        """).fetchall()
     }
 
 
-# ==================================================
+# --------------------------------------------------
 # HOME PAGE
-# ==================================================
+# --------------------------------------------------
 
 @app.route("/")
 def home():
+
     return render_template("index.html")
 
 
-# ==================================================
-# ONE COMMON ACCOUNT PAGE
-# CITIZEN LOGIN + CITIZEN REGISTER + ADMIN LOGIN
-# ==================================================
+# --------------------------------------------------
+# COMMON CITIZEN AND ADMIN ACCOUNT PAGE
+# --------------------------------------------------
 
 @app.route("/account", methods=["GET", "POST"])
 def account():
 
-    selected_role = request.args.get("role", "citizen").lower()
-    selected_mode = request.args.get("mode", "login").lower()
+    role = request.args.get(
+        "role", "citizen"
+    ).lower()
 
-    if selected_role not in {"citizen", "admin"}:
-        selected_role = "citizen"
+    mode = request.args.get(
+        "mode", "login"
+    ).lower()
 
-    if selected_mode not in {"login", "register"}:
-        selected_mode = "login"
+    if role not in {"citizen", "admin"}:
+        role = "citizen"
 
-    # Already logged-in users should not see the login page.
-    if is_admin_authenticated():
+    if mode not in {"login", "register"}:
+        mode = "login"
+
+    if session.get("is_admin"):
         return redirect(url_for("admin_dashboard"))
 
-    if is_citizen_authenticated():
+    if session.get("user_id"):
         return redirect(url_for("home"))
 
     if request.method == "POST":
 
-        role = request.form.get("role", "citizen").strip().lower()
-        action = request.form.get("action", "login").strip().lower()
+        role = request.form.get(
+            "role", "citizen"
+        ).lower()
 
-        if role not in {"citizen", "admin"}:
-            flash("Invalid account type.", "error")
-            return account_redirect()
+        action = request.form.get(
+            "action", "login"
+        ).lower()
 
-        # ------------------------------------------
         # ADMIN LOGIN
-        # ------------------------------------------
-
         if role == "admin":
 
-            username = request.form.get("username", "").strip()
-            password = request.form.get("password", "")
+            username = request.form.get(
+                "username", ""
+            ).strip()
 
-            if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+            password = request.form.get(
+                "password", ""
+            )
+
+            if (
+                username == ADMIN_USERNAME
+                and password == ADMIN_PASSWORD
+            ):
+
                 session.clear()
+
                 session["is_admin"] = True
                 session["admin_username"] = username
 
-                flash("Welcome to the Admin Dashboard!", "success")
-                return redirect(url_for("admin_dashboard"))
-
-            flash("Invalid admin username or password.", "error")
-            return account_redirect(role="admin")
-
-        # ------------------------------------------
-        # CITIZEN REGISTRATION
-        # ------------------------------------------
-
-        if action == "register":
-
-            name = request.form.get("name", "").strip()
-            email = request.form.get("email", "").strip().lower()
-            password = request.form.get("password", "")
-
-            if not name or not email or not password:
-                flash("Please complete all registration fields.", "error")
-                return account_redirect(mode="register")
-
-            if len(name) > 100:
-                flash("Name must be 100 characters or fewer.", "error")
-                return account_redirect(mode="register")
-
-            if len(password) < 8:
-                flash("Password must contain at least 8 characters.", "error")
-                return account_redirect(mode="register")
-
-            hashed_password = generate_password_hash(password)
-
-            connection = get_db_connection()
-
-            try:
-                connection.execute("""
-                    INSERT INTO users (name, email, password)
-                    VALUES (?, ?, ?)
-                """, (name, email, hashed_password))
-
-                connection.commit()
-
                 flash(
-                    "Your account has been created successfully. Please log in.",
+                    "Welcome to the Admin Dashboard.",
                     "success"
                 )
-                return account_redirect(mode="login")
 
-            except sqlite3.IntegrityError:
-                flash("This email address is already registered.", "error")
-                return account_redirect(mode="register")
+                return redirect(
+                    url_for("admin_dashboard")
+                )
 
-            finally:
-                connection.close()
+            flash(
+                "Invalid admin username or password.",
+                "error"
+            )
 
-        # ------------------------------------------
-        # CITIZEN LOGIN
-        # ------------------------------------------
+            return account_redirect("admin")
 
-        if action == "login":
+        # CITIZEN ACCOUNT
+        if role != "citizen":
 
-            email = request.form.get("email", "").strip().lower()
-            password = request.form.get("password", "")
+            flash(
+                "Invalid account type.",
+                "error"
+            )
 
-            connection = get_db_connection()
+            return account_redirect()
+
+        # CITIZEN REGISTRATION
+        if action == "register":
+
+            name = request.form.get(
+                "name", ""
+            ).strip()
+
+            email = request.form.get(
+                "email", ""
+            ).strip().lower()
+
+            password = request.form.get(
+                "password", ""
+            )
+
+            if not name or not email or not password:
+
+                flash(
+                    "Complete all registration fields.",
+                    "error"
+                )
+
+                return account_redirect(
+                    mode="register"
+                )
+
+            if len(name) > 100 or len(password) < 8:
+
+                flash(
+                    "Name must be 100 characters or fewer "
+                    "and password must be at least 8 characters.",
+                    "error"
+                )
+
+                return account_redirect(
+                    mode="register"
+                )
+
+            db = get_db_connection()
 
             try:
-                user = connection.execute(
-                    "SELECT * FROM users WHERE email = ?",
-                    (email,)
-                ).fetchone()
+
+                db.execute(
+                    """
+                    INSERT INTO users (name, email, password)
+                    VALUES (?, ?, ?)
+                    """,
+                    (
+                        name,
+                        email,
+                        generate_password_hash(password)
+                    )
+                )
+
+                db.commit()
+
+                flash(
+                    "Account created. Please log in.",
+                    "success"
+                )
+
+                return account_redirect()
+
+            except sqlite3.IntegrityError:
+
+                flash(
+                    "This email is already registered.",
+                    "error"
+                )
+
+                return account_redirect(
+                    mode="register"
+                )
+
             finally:
-                connection.close()
+                db.close()
 
-            if user and check_password_hash(user["password"], password):
+        # CITIZEN LOGIN
+        email = request.form.get(
+            "email", ""
+        ).strip().lower()
 
-                session.clear()
-                session["user_id"] = user["id"]
-                session["user_name"] = user["name"]
+        password = request.form.get(
+            "password", ""
+        )
 
-                flash("Welcome back!", "success")
-                return redirect(url_for("home"))
+        db = get_db_connection()
 
-            flash("Invalid email or password.", "error")
-            return account_redirect(role="citizen", mode="login")
+        try:
 
-        flash("Invalid account action.", "error")
+            user = db.execute(
+                "SELECT * FROM users WHERE email=?",
+                (email,)
+            ).fetchone()
+
+        finally:
+            db.close()
+
+        if user and check_password_hash(
+            user["password"], password
+        ):
+
+            session.clear()
+
+            session["user_id"] = user["id"]
+            session["user_name"] = user["name"]
+
+            flash(
+                "Welcome back!",
+                "success"
+            )
+
+            return redirect(url_for("home"))
+
+        flash(
+            "Invalid email or password.",
+            "error"
+        )
+
         return account_redirect()
 
     return render_template(
         "account.html",
-        selected_role=selected_role,
-        selected_mode=selected_mode
+        selected_role=role,
+        selected_mode=mode
     )
 
 
-# ==================================================
-# OLD LOGIN URLS - REDIRECT TO COMMON ACCOUNT PAGE
-# ==================================================
-
-@app.route("/register")
-def register():
-    return account_redirect(role="citizen", mode="register")
-
+# --------------------------------------------------
+# BACKWARD-COMPATIBLE LOGIN URLS
+# --------------------------------------------------
 
 @app.route("/login")
 def login():
-    return account_redirect(role="citizen", mode="login")
+
+    return account_redirect("citizen")
+
+
+@app.route("/register")
+def register():
+
+    return account_redirect(
+        "citizen",
+        "register"
+    )
 
 
 @app.route("/admin-login")
 def admin_login():
-    if is_admin_authenticated():
-        return redirect(url_for("admin_dashboard"))
 
-    return account_redirect(role="admin", mode="login")
+    return account_redirect("admin")
 
 
-# ==================================================
-# CITIZEN LOGOUT
-# ==================================================
+# --------------------------------------------------
+# LOGOUT
+# --------------------------------------------------
 
 @app.route("/logout")
 def logout():
 
-    if is_admin_authenticated():
-        return redirect(url_for("admin_logout"))
-
     session.clear()
-    flash("You have been logged out.", "success")
+
+    flash(
+        "You have been logged out.",
+        "success"
+    )
 
     return redirect(url_for("home"))
 
-
-# ==================================================
-# ADMIN LOGOUT
-# ==================================================
 
 @app.route("/admin-logout")
 def admin_logout():
 
     session.clear()
-    flash("Admin session ended.", "success")
 
-    return account_redirect(role="admin", mode="login")
+    flash(
+        "Admin session ended.",
+        "success"
+    )
+
+    return account_redirect("admin")
 
 
-# ==================================================
+# --------------------------------------------------
 # REPORT A CIVIC ISSUE
-# ==================================================
+# --------------------------------------------------
 
 @app.route("/report", methods=["GET", "POST"])
+@citizen_required
 def report():
-
-    if not is_citizen_authenticated():
-        flash("Please log in as a citizen before reporting an issue.", "error")
-        return account_redirect(role="citizen", mode="login")
 
     if request.method == "POST":
 
-        category = request.form.get("category", "").strip()
-        description = request.form.get("description", "").strip()
-        location = request.form.get("location", "").strip()
+        category = request.form.get(
+            "category", ""
+        ).strip()
+
+        description = request.form.get(
+            "description", ""
+        ).strip()
+
+        location = request.form.get(
+            "location", ""
+        ).strip()
+
         photo = request.files.get("photo")
 
-        if not category or not description or not location:
-            flash("Please complete all complaint fields.", "error")
-            return redirect(url_for("report"))
+        if (
+            category not in ISSUE_CATEGORIES
+            or not description
+            or not location
+        ):
 
-        if category not in ISSUE_CATEGORIES:
-            flash("Please select a valid issue category.", "error")
+            flash(
+                "Please select a category and provide "
+                "a description and map location.",
+                "error"
+            )
+
             return redirect(url_for("report"))
 
         if not photo or not photo.filename:
-            flash("Please upload a photograph.", "error")
+
+            flash(
+                "Please upload a photograph of the issue.",
+                "error"
+            )
+
             return redirect(url_for("report"))
 
-        if not allowed_file(photo.filename):
-            flash("Please upload a PNG, JPG, JPEG, GIF or WEBP image.", "error")
+        extension = (
+            photo.filename.rsplit(".", 1)[-1].lower()
+            if "." in photo.filename
+            else ""
+        )
+
+        if extension not in ALLOWED_EXTENSIONS:
+
+            flash(
+                "Use a PNG, JPG, JPEG, GIF or WEBP image.",
+                "error"
+            )
+
             return redirect(url_for("report"))
 
-        safe_filename = secure_filename(photo.filename)
+        safe_name = secure_filename(photo.filename)
 
-        if not safe_filename:
-            flash("Invalid image filename.", "error")
-            return redirect(url_for("report"))
+        filename = (
+            f"{uuid.uuid4().hex}_{safe_name}"
+        )
 
-        unique_filename = f"{uuid.uuid4().hex}_{safe_filename}"
-        photo_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+        path = UPLOAD_FOLDER / filename
+
+        db = None
 
         try:
-            photo.save(photo_path)
 
-            connection = get_db_connection()
+            photo.save(path)
 
-            connection.execute("""
+            db = get_db_connection()
+
+            db.execute(
+                """
                 INSERT INTO complaints
                 (user_id, category, description, photo, location)
                 VALUES (?, ?, ?, ?, ?)
-            """, (
-                session["user_id"],
-                category,
-                description,
-                unique_filename,
-                location
-            ))
+                """,
+                (
+                    session["user_id"],
+                    category,
+                    description,
+                    filename,
+                    location
+                )
+            )
 
-            connection.commit()
-            connection.close()
+            db.commit()
 
         except Exception:
-            if os.path.exists(photo_path):
-                os.remove(photo_path)
 
-            app.logger.exception("Could not save complaint")
-            flash("Something went wrong while submitting your complaint.", "error")
+            if path.exists():
+                path.unlink()
+
+            app.logger.exception(
+                "Complaint submission failed"
+            )
+
+            flash(
+                "Could not submit the complaint. Please try again.",
+                "error"
+            )
+
             return redirect(url_for("report"))
 
-        flash("Your complaint has been submitted successfully!", "success")
-        return redirect(url_for("my_complaints"))
+        finally:
+
+            if db:
+                db.close()
+
+        flash(
+            "Your complaint has been submitted successfully.",
+            "success"
+        )
+
+        return redirect(
+            url_for("my_complaints")
+        )
 
     return render_template("report.html")
 
 
-# ==================================================
-# CITIZEN - MY COMPLAINTS
-# ==================================================
+# --------------------------------------------------
+# CITIZEN COMPLAINT HISTORY
+# --------------------------------------------------
 
 @app.route("/my-complaints")
+@citizen_required
 def my_complaints():
 
-    if not is_citizen_authenticated():
-        flash("Please log in to view your complaints.", "error")
-        return account_redirect(role="citizen", mode="login")
-
-    connection = get_db_connection()
+    db = get_db_connection()
 
     try:
-        complaints = connection.execute("""
+
+        complaints = db.execute(
+            """
             SELECT *
             FROM complaints
-            WHERE user_id = ?
-            ORDER BY created_at DESC
-        """, (session["user_id"],)).fetchall()
+            WHERE user_id=?
+            ORDER BY created_at DESC, id DESC
+            """,
+            (session["user_id"],)
+        ).fetchall()
+
     finally:
-        connection.close()
+        db.close()
 
     return render_template(
         "my_complaints.html",
         complaints=complaints,
-        user_name=session.get("user_name", "Citizen")
+        user_name=session.get(
+            "user_name",
+            "Citizen"
+        )
     )
 
 
-# ==================================================
+# --------------------------------------------------
 # ADMIN DASHBOARD
-# ==================================================
+# --------------------------------------------------
 
 @app.route("/admin")
+@admin_required
 def admin_dashboard():
 
-    if not is_admin_authenticated():
-        flash("Please log in as an administrator.", "error")
-        return account_redirect(role="admin", mode="login")
-
-    connection = get_db_connection()
+    db = get_db_connection()
 
     try:
-        complaints = connection.execute("""
-            SELECT
-                complaints.*,
-                users.name AS user_name,
-                users.email AS user_email
-            FROM complaints
-            JOIN users ON complaints.user_id = users.id
-            ORDER BY complaints.created_at DESC
-        """).fetchall()
 
-        stats = get_complaint_statistics(connection)
+        complaints = db.execute(
+            """
+            SELECT
+                c.*,
+                u.name AS user_name,
+                u.email AS user_email
+            FROM complaints c
+            JOIN users u ON c.user_id = u.id
+            ORDER BY c.created_at DESC, c.id DESC
+            """
+        ).fetchall()
+
+        stats = get_statistics(db)
 
     finally:
-        connection.close()
-
-    complaints_json = [dict(row) for row in complaints]
+        db.close()
 
     return render_template(
         "admin.html",
         complaints=complaints,
-        complaints_json=complaints_json,
+        complaints_json=[
+            dict(complaint)
+            for complaint in complaints
+        ],
         total_complaints=stats["total"],
         pending_complaints=stats["pending"],
         progress_complaints=stats["progress"],
         resolved_complaints=stats["resolved"],
         category_stats=stats["categories"],
-        admin_username=session.get("admin_username", ADMIN_USERNAME)
+        admin_username=session.get(
+            "admin_username",
+            ADMIN_USERNAME
+        )
     )
 
 
-# ==================================================
-# UPDATE COMPLAINT STATUS
-# ==================================================
+# --------------------------------------------------
+# LIVE COMPLAINT DATA FOR ADMIN MAP
+# --------------------------------------------------
 
-@app.route("/update-status/<int:complaint_id>", methods=["POST"])
+@app.route("/api/complaints")
+@admin_required
+def api_complaints():
+
+    db = get_db_connection()
+
+    try:
+
+        complaints = db.execute(
+            """
+            SELECT
+                c.*,
+                u.name AS user_name,
+                u.email AS user_email
+            FROM complaints c
+            JOIN users u ON c.user_id = u.id
+            ORDER BY c.created_at DESC, c.id DESC
+            """
+        ).fetchall()
+
+        stats = get_statistics(db)
+
+    finally:
+        db.close()
+
+    return jsonify({
+        "complaints": [
+            dict(complaint)
+            for complaint in complaints
+        ],
+
+        "categories": [
+            dict(category)
+            for category in stats["categories"]
+        ],
+
+        "stats": {
+            key: stats[key]
+            for key in (
+                "total",
+                "pending",
+                "progress",
+                "resolved"
+            )
+        }
+    })
+
+
+# --------------------------------------------------
+# UPDATE COMPLAINT STATUS
+# --------------------------------------------------
+
+@app.route(
+    "/update-status/<int:complaint_id>",
+    methods=["POST"]
+)
+@admin_required
 def update_status(complaint_id):
 
-    if not is_admin_authenticated():
-        flash("Please log in as an administrator.", "error")
-        return account_redirect(role="admin")
-
-    status = request.form.get("status", "").strip()
+    status = request.form.get(
+        "status", ""
+    )
 
     if status not in COMPLAINT_STATUSES:
-        flash("Invalid complaint status.", "error")
-        return redirect(url_for("admin_dashboard"))
 
-    connection = get_db_connection()
+        flash(
+            "Invalid complaint status.",
+            "error"
+        )
+
+        return redirect(
+            url_for("admin_dashboard")
+        )
+
+    db = get_db_connection()
 
     try:
-        cursor = connection.execute("""
-            UPDATE complaints
-            SET status = ?
-            WHERE id = ?
-        """, (status, complaint_id))
 
-        connection.commit()
-        updated = cursor.rowcount
+        cursor = db.execute(
+            """
+            UPDATE complaints
+            SET status=?
+            WHERE id=?
+            """,
+            (status, complaint_id)
+        )
+
+        db.commit()
+
+        changed = cursor.rowcount
 
     finally:
-        connection.close()
+        db.close()
 
-    if updated:
+    if changed:
+
         flash(
-            f"Complaint #{complaint_id} status updated to {status}.",
+            f"Complaint #{complaint_id} updated.",
             "success"
         )
+
     else:
-        flash(f"Complaint #{complaint_id} was not found.", "error")
 
-    return redirect(url_for("admin_dashboard"))
+        flash(
+            "Complaint not found.",
+            "error"
+        )
+
+    return redirect(
+        url_for("admin_dashboard")
+    )
 
 
-# ==================================================
-# EXPORT COMPLAINTS AS CSV
-# ==================================================
+# --------------------------------------------------
+# DELETE COMPLAINT
+# --------------------------------------------------
 
-@app.route("/admin/export.csv")
-def export_complaints_csv():
+@app.route(
+    "/delete-complaint/<int:complaint_id>",
+    methods=["POST"]
+)
+@admin_required
+def delete_complaint(complaint_id):
 
-    if not is_admin_authenticated():
-        flash("Please log in as an administrator.", "error")
-        return account_redirect(role="admin")
-
-    connection = get_db_connection()
+    db = get_db_connection()
 
     try:
-        rows = connection.execute("""
-            SELECT
-                complaints.id,
-                complaints.category,
-                complaints.description,
-                complaints.location,
-                complaints.status,
-                complaints.created_at,
-                users.name AS user_name,
-                users.email AS user_email
+
+        complaint = db.execute(
+            """
+            SELECT photo
             FROM complaints
-            JOIN users ON complaints.user_id = users.id
-            ORDER BY complaints.created_at DESC
-        """).fetchall()
+            WHERE id=?
+            """,
+            (complaint_id,)
+        ).fetchone()
+
+        if not complaint:
+
+            flash(
+                "Complaint not found.",
+                "error"
+            )
+
+            return redirect(
+                url_for("admin_dashboard")
+            )
+
+        db.execute(
+            "DELETE FROM complaints WHERE id=?",
+            (complaint_id,)
+        )
+
+        db.commit()
+
     finally:
-        connection.close()
+        db.close()
+
+    if complaint["photo"]:
+
+        filename = secure_filename(
+            complaint["photo"]
+        )
+
+        photo_path = UPLOAD_FOLDER / filename
+
+        try:
+
+            if photo_path.exists():
+                photo_path.unlink()
+
+        except OSError:
+
+            app.logger.warning(
+                "Could not remove image %s",
+                photo_path
+            )
+
+    flash(
+        f"Complaint #{complaint_id} deleted.",
+        "success"
+    )
+
+    return redirect(
+        url_for("admin_dashboard")
+    )
+
+
+# --------------------------------------------------
+# EXPORT COMPLAINTS AS CSV
+# --------------------------------------------------
+
+@app.route("/admin/export.csv")
+@admin_required
+def export_complaints_csv():
+
+    db = get_db_connection()
+
+    try:
+
+        complaints = db.execute(
+            """
+            SELECT
+                c.id,
+                c.category,
+                c.description,
+                c.location,
+                c.status,
+                c.created_at,
+                u.name AS user_name,
+                u.email AS user_email
+            FROM complaints c
+            JOIN users u ON c.user_id = u.id
+            ORDER BY c.created_at DESC
+            """
+        ).fetchall()
+
+    finally:
+        db.close()
 
     output = StringIO()
+
     writer = csv.writer(output)
 
     writer.writerow([
@@ -614,140 +952,49 @@ def export_complaints_csv():
         "Citizen Email"
     ])
 
-    for row in rows:
+    for complaint in complaints:
+
         writer.writerow([
-            row["id"],
-            row["category"],
-            row["description"],
-            row["location"],
-            row["status"],
-            row["created_at"],
-            row["user_name"],
-            row["user_email"]
+            complaint["id"],
+            complaint["category"],
+            complaint["description"],
+            complaint["location"],
+            complaint["status"],
+            complaint["created_at"],
+            complaint["user_name"],
+            complaint["user_email"]
         ])
 
     return Response(
-        output.getvalue(),
-        mimetype="text/csv",
+        "\ufeff" + output.getvalue(),
+        mimetype="text/csv; charset=utf-8",
         headers={
             "Content-Disposition":
-                "attachment; filename=kalaburagi_complaints.csv"
+            "attachment; filename=kalaburagi_complaints.csv"
         }
     )
 
 
-# ==================================================
-# DELETE COMPLAINT
-# ==================================================
-
-@app.route("/delete-complaint/<int:complaint_id>", methods=["POST"])
-def delete_complaint(complaint_id):
-
-    if not is_admin_authenticated():
-        flash("Please log in as an administrator.", "error")
-        return account_redirect(role="admin")
-
-    connection = get_db_connection()
-
-    try:
-        complaint = connection.execute(
-            "SELECT photo FROM complaints WHERE id = ?",
-            (complaint_id,)
-        ).fetchone()
-
-        if not complaint:
-            flash("Complaint not found.", "error")
-            return redirect(url_for("admin_dashboard"))
-
-        connection.execute(
-            "DELETE FROM complaints WHERE id = ?",
-            (complaint_id,)
-        )
-
-        connection.commit()
-
-    finally:
-        connection.close()
-
-    photo_name = complaint["photo"]
-
-    if photo_name:
-        safe_photo = secure_filename(photo_name)
-        photo_path = os.path.join(UPLOAD_FOLDER, safe_photo)
-
-        if os.path.exists(photo_path):
-            try:
-                os.remove(photo_path)
-            except OSError:
-                app.logger.warning("Could not remove photo: %s", photo_path)
-
-    flash(f"Complaint #{complaint_id} deleted successfully.", "success")
-
-    return redirect(url_for("admin_dashboard"))
-
-
-# ==================================================
-# ADMIN COMPLAINTS API
-# USED BY ADMIN MAP AND LIVE DASHBOARD
-# ==================================================
-
-@app.route("/api/complaints")
-def api_complaints():
-
-    if not is_admin_authenticated():
-        return {"error": "Unauthorized"}, 401
-
-    connection = get_db_connection()
-
-    try:
-        rows = connection.execute("""
-            SELECT
-                complaints.id,
-                complaints.category,
-                complaints.description,
-                complaints.photo,
-                complaints.location,
-                complaints.status,
-                complaints.created_at,
-                users.name AS user_name,
-                users.email AS user_email
-            FROM complaints
-            JOIN users ON complaints.user_id = users.id
-            ORDER BY complaints.created_at DESC
-        """).fetchall()
-
-        stats = get_complaint_statistics(connection)
-
-    finally:
-        connection.close()
-
-    return {
-        "complaints": [dict(row) for row in rows],
-        "categories": [
-            dict(row) for row in stats["categories"]
-        ],
-        "stats": {
-            "total": stats["total"],
-            "pending": stats["pending"],
-            "progress": stats["progress"],
-            "resolved": stats["resolved"]
-        }
-    }
-
-
-# ==================================================
-# HANDLE LARGE FILE UPLOAD ERROR
-# ==================================================
+# --------------------------------------------------
+# FILE SIZE ERROR
+# --------------------------------------------------
 
 @app.errorhandler(413)
 def file_too_large(error):
-    flash("The image is too large. Please upload an image under 8 MB.", "error")
-    return redirect(url_for("report"))
+
+    flash(
+        "Image is too large. Please upload an image under 8 MB.",
+        "error"
+    )
+
+    return redirect(
+        url_for("report")
+    )
 
 
-# ==================================================
-# RUN APPLICATION
-# ==================================================
+# --------------------------------------------------
+# START APPLICATION
+# --------------------------------------------------
 
 if __name__ == "__main__":
 
@@ -759,10 +1006,8 @@ if __name__ == "__main__":
     print("Open: http://127.0.0.1:5000")
     print("------------------------------------")
 
-    debug_mode = os.environ.get("FLASK_DEBUG", "1") == "1"
-
     app.run(
         host="127.0.0.1",
         port=5000,
-        debug=debug_mode
+        debug=True
     )
