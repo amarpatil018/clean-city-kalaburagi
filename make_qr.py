@@ -1,4 +1,4 @@
-﻿import qrcode
+﻿﻿import qrcode
 
 url = "http://192.168.1.42:5000"  # Replace 192.168.1.42 with your actual IPv4 address
 
