@@ -7,6 +7,67 @@
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .badge-priority {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        .badge-overdue {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .badge-upvotes {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #e9f3eb;
+            color: #005136;
+        }
+        .remark-box {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #f1f5f0;
+            border-left: 3px solid #005136;
+            font-size: 13px;
+        }
+        .timeline-list {
+            margin: 10px 0 0;
+            padding-left: 16px;
+            font-size: 12px;
+            color: #3f4943;
+        }
+        .timeline-list li {
+            margin-bottom: 4px;
+        }
+        .before-after-wrap {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+        .before-after-item {
+            text-align: center;
+        }
+        .before-after-item small {
+            display: block;
+            margin-top: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #3f4943;
+        }
+    </style>
 </head>
 
 <body class="citizen-history-page">
@@ -43,7 +104,7 @@
 
         <p>
             Welcome, <strong>{{ user_name }}</strong>.
-            Here you can follow the progress of the issues you reported.
+            Follow status timelines, official remarks, and before/after cleanup photos.
         </p>
     </div>
 
@@ -86,12 +147,22 @@
 
                 <div class="history-main">
 
-                    <div class="history-meta">
+                    <div class="history-meta" style="flex-wrap:wrap;gap:6px;">
                         <span class="complaint-id">COMPLAINT #{{ c.id }}</span>
 
                         <span class="status status-{{ c.status|lower|replace(' ', '-') }}">
                             {{ c.status }}
                         </span>
+
+                        {% if c.priority == 'High' %}
+                            <span class="badge-priority">HIGH PRIORITY</span>
+                        {% endif %}
+
+                        {% if c.is_overdue %}
+                            <span class="badge-overdue">OVERDUE ({{ c.age_hours }}h)</span>
+                        {% endif %}
+
+                        <span class="badge-upvotes">▲ {{ c.upvotes or 1 }} upvotes</span>
                     </div>
 
                     <h3>{{ c.category }}</h3>
@@ -106,22 +177,64 @@
                         <span>{{ c.location }} ({{ c.geo_source or 'map_pin' }})</span>
                     </small>
 
+                    {% if c.admin_remark %}
+                        <div class="remark-box">
+                            <strong>Admin remark:</strong> {{ c.admin_remark }}
+                        </div>
+                    {% endif %}
+
+                    {% if c.status_history %}
+                        <ul class="timeline-list">
+                            {% for h in c.status_history %}
+                                <li>
+                                    <strong>{{ h.status }}</strong> · {{ h.at }} — {{ h.remark }}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
                 </div>
 
-                {% if c.photo %}
-                    <a
-                        href="{{ url_for('static', filename='uploads/' ~ c.photo) }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Open full image"
-                        class="history-photo-link"
-                    >
-                        <img
-                            src="{{ url_for('static', filename='uploads/' ~ c.photo) }}"
-                            alt="Complaint #{{ c.id }} photo"
-                            loading="lazy"
-                        >
-                    </a>
+                {% if c.photo or c.resolved_photo %}
+                    <div class="before-after-wrap">
+                        {% if c.photo %}
+                            <div class="before-after-item">
+                                <a
+                                    href="{{ url_for('static', filename='uploads/' ~ c.photo) }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Open Before photo"
+                                    class="history-photo-link"
+                                >
+                                    <img
+                                        src="{{ url_for('static', filename='uploads/' ~ c.photo) }}"
+                                        alt="Complaint #{{ c.id }} before photo"
+                                        loading="lazy"
+                                    >
+                                </a>
+                                {% if c.resolved_photo %}<small>Before</small>{% endif %}
+                            </div>
+                        {% endif %}
+
+                        {% if c.resolved_photo %}
+                            <div class="before-after-item">
+                                <a
+                                    href="{{ url_for('static', filename='uploads/' ~ c.resolved_photo) }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Open After cleanup photo"
+                                    class="history-photo-link"
+                                >
+                                    <img
+                                        src="{{ url_for('static', filename='uploads/' ~ c.resolved_photo) }}"
+                                        alt="Complaint #{{ c.id }} after cleanup photo"
+                                        loading="lazy"
+                                    >
+                                </a>
+                                <small>After cleanup</small>
+                            </div>
+                        {% endif %}
+                    </div>
                 {% endif %}
 
             </article>

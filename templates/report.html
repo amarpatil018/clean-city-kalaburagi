@@ -6,6 +6,51 @@
     <title>Report an Issue | Clean City</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        .nearby-alert {
+            margin: 14px 0;
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: 1px solid #f59e0b;
+            background: #fffbeb;
+            color: #78350f;
+        }
+        .nearby-alert h4 {
+            margin: 0 0 6px;
+            font-size: 14px;
+            color: #92400e;
+        }
+        .nearby-match {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 12px;
+            margin-top: 8px;
+            border-radius: 8px;
+            background: #ffffff;
+            border: 1px solid #fde68a;
+        }
+        .nearby-match small {
+            display: block;
+            color: #57534e;
+            margin-top: 2px;
+        }
+        .upvote-btn {
+            white-space: nowrap;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #005136;
+            background: #e9f3eb;
+            color: #005136;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .upvote-btn.is-upvoted {
+            background: #005136;
+            color: #ffffff;
+        }
+    </style>
 </head>
 <body>
 
@@ -26,7 +71,7 @@
         <span class="eyebrow">MAKE YOUR CITY BETTER</span>
         <h1>Report a geo-tagged <em>issue.</em></h1>
         <p>
-            Upload a photo to auto-detect GPS coordinates, stamp location metadata,
+            Upload a photo to auto-detect GPS coordinates, check for nearby duplicates,
             and confirm the Kalaburagi ward pin.
         </p>
     </div>
@@ -111,6 +156,12 @@
         <div id="report-map" class="report-map"></div>
         <p id="location-status" class="help">No location selected yet.</p>
 
+        <div id="nearbyAlert" class="nearby-alert" hidden>
+            <h4>Similar open issue(s) found within 50m</h4>
+            <small>You can upvote an existing report instead of submitting a duplicate.</small>
+            <div id="nearbyList"></div>
+        </div>
+
         <button class="btn btn-primary" type="submit">
             Submit geo-tagged complaint <span>→</span>
         </button>
@@ -128,12 +179,16 @@
     }).addTo(map);
 
     let marker = null;
+    let lastLatLng = null;
     const locationInput = document.getElementById("location");
     const locationMessage = document.getElementById("location-status");
     const photoInput = document.getElementById("photo");
+    const categorySelect = document.getElementById("category");
     const wardInput = document.getElementById("ward");
     const addressInput = document.getElementById("address");
     const geoSourceInput = document.getElementById("geo_source");
+    const nearbyAlert = document.getElementById("nearbyAlert");
+    const nearbyList = document.getElementById("nearbyList");
 
     async function lookupWardAndAddress(lat, lng) {
         try {
@@ -151,7 +206,50 @@
         }
     }
 
+    async function checkNearbyIssues(lat, lng) {
+        try {
+            const category = encodeURIComponent(categorySelect.value || "");
+            const res = await fetch(`/api/nearby-issues?lat=${lat}&lng=${lng}&category=${category}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            const matches = data.matches || [];
+            if (!matches.length) {
+                nearbyAlert.hidden = true;
+                nearbyList.innerHTML = "";
+                return;
+            }
+            nearbyList.innerHTML = matches.map((m) => `
+                <div class="nearby-match">
+                    <div>
+                        <strong>#${m.id} · ${m.category} (${m.status})</strong>
+                        <small>${m.ward}${m.address ? " · " + m.address : ""} · ${m.distance_m}m away</small>
+                    </div>
+                    <button type="button" class="upvote-btn" data-id="${m.id}">
+                        ▲ Upvote (${m.upvotes})
+                    </button>
+                </div>
+            `).join("");
+            nearbyAlert.hidden = false;
+
+            nearbyList.querySelectorAll(".upvote-btn").forEach((btn) => {
+                btn.addEventListener("click", async () => {
+                    const id = btn.dataset.id;
+                    const upRes = await fetch(`/upvote/${id}`, { method: "POST" });
+                    const upData = await upRes.json();
+                    if (upData.ok) {
+                        btn.classList.add("is-upvoted");
+                        btn.textContent = `▲ Upvoted (${upData.upvotes})`;
+                        btn.disabled = true;
+                    }
+                });
+            });
+        } catch (err) {
+            console.warn("Nearby duplicate check unavailable:", err);
+        }
+    }
+
     function setPin(latlng, sourceLabel = "map_pin") {
+        lastLatLng = latlng;
         if (marker) {
             marker.setLatLng(latlng);
         } else {
@@ -165,7 +263,14 @@
         if (geoSourceInput) geoSourceInput.value = sourceLabel;
         locationMessage.textContent = "Selected: " + locationInput.value + " (" + sourceLabel + ")";
         lookupWardAndAddress(latlng.lat, latlng.lng);
+        checkNearbyIssues(latlng.lat, latlng.lng);
     }
+
+    categorySelect.addEventListener("change", function () {
+        if (lastLatLng) {
+            checkNearbyIssues(lastLatLng.lat, lastLatLng.lng);
+        }
+    });
 
     map.on("click", function (event) {
         setPin(event.latlng, "map_pin");
