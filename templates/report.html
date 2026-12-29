@@ -50,6 +50,33 @@
             background: #005136;
             color: #ffffff;
         }
+        .camera-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .camera-box {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #bec9c1;
+            background: #f1f5f0;
+        }
+        .camera-box video {
+            width: 100%;
+            max-height: 320px;
+            border-radius: 8px;
+            background: #181d1a;
+            object-fit: cover;
+        }
+        .live-preview {
+            margin-top: 10px;
+            max-height: 220px;
+            border-radius: 8px;
+            border: 1px solid #bec9c1;
+            object-fit: cover;
+        }
     </style>
 </head>
 <body>
@@ -71,8 +98,8 @@
         <span class="eyebrow">MAKE YOUR CITY BETTER</span>
         <h1>Report a geo-tagged <em>issue.</em></h1>
         <p>
-            Upload a photo to auto-detect GPS coordinates, check for nearby duplicates,
-            and confirm the Kalaburagi ward pin.
+            Take a live camera photo or upload one to auto-detect GPS coordinates,
+            check for nearby duplicates, and confirm the Kalaburagi ward pin.
         </p>
     </div>
 
@@ -98,7 +125,7 @@
             </div>
 
             <div>
-                <label for="photo">Upload a photo</label>
+                <label for="photo">Upload or capture a photo</label>
                 <input
                     id="photo"
                     type="file"
@@ -106,9 +133,35 @@
                     accept="image/png,image/jpeg,image/gif,image/webp"
                     required
                 >
+                <input
+                    id="cameraFallbackInput"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    hidden
+                >
+                <div class="camera-actions">
+                    <button class="btn btn-outline" type="button" id="openCameraBtn">
+                        📷 Take live photo + GPS
+                    </button>
+                </div>
                 <small class="help">
-                    PNG, JPG, GIF or WEBP · Max 8 MB · EXIF GPS auto-detected
+                    PNG, JPG, GIF or WEBP · Max 8 MB · Live camera or EXIF GPS auto-detected
                 </small>
+                <img id="livePhotoPreview" class="live-preview" alt="Captured issue preview" hidden>
+            </div>
+        </div>
+
+        <div id="cameraBox" class="camera-box" hidden>
+            <video id="cameraStream" autoplay playsinline muted></video>
+            <canvas id="cameraCanvas" hidden></canvas>
+            <div class="camera-actions">
+                <button class="btn btn-primary" type="button" id="snapPhotoBtn">
+                    Capture photo &amp; live location
+                </button>
+                <button class="btn btn-outline" type="button" id="closeCameraBtn">
+                    Cancel
+                </button>
             </div>
         </div>
 
@@ -300,23 +353,98 @@
         }
     });
 
-    document.getElementById("locateBtn").addEventListener("click", function () {
+    function captureLiveLocation(sourceTag = "camera_live_gps") {
         if (!navigator.geolocation) {
             locationMessage.textContent = "Location is not supported by this browser.";
             return;
         }
-        locationMessage.textContent = "Finding your location…";
+        locationMessage.textContent = "Capturing live GPS location…";
         navigator.geolocation.getCurrentPosition(
             function (position) {
                 const point = [position.coords.latitude, position.coords.longitude];
                 map.setView(point, 17);
-                setPin(L.latLng(point[0], point[1]), "browser_gps");
+                setPin(L.latLng(point[0], point[1]), sourceTag);
             },
             function () {
-                locationMessage.textContent = "Could not access location. Allow permission or click the map.";
+                locationMessage.textContent = "Photo captured. Allow location permission or click the map to pin.";
             },
             { enableHighAccuracy: true, timeout: 12000 }
         );
+    }
+
+    document.getElementById("locateBtn").addEventListener("click", function () {
+        captureLiveLocation("browser_gps");
+    });
+
+    const openCameraBtn = document.getElementById("openCameraBtn");
+    const closeCameraBtn = document.getElementById("closeCameraBtn");
+    const snapPhotoBtn = document.getElementById("snapPhotoBtn");
+    const cameraBox = document.getElementById("cameraBox");
+    const cameraStream = document.getElementById("cameraStream");
+    const cameraCanvas = document.getElementById("cameraCanvas");
+    const cameraFallbackInput = document.getElementById("cameraFallbackInput");
+    const livePhotoPreview = document.getElementById("livePhotoPreview");
+    let mediaStream = null;
+
+    function stopCameraStream() {
+        if (mediaStream) {
+            mediaStream.getTracks().forEach((track) => track.stop());
+            mediaStream = null;
+        }
+        if (cameraStream) cameraStream.srcObject = null;
+        if (cameraBox) cameraBox.hidden = true;
+    }
+
+    function applyCapturedFile(file) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        photoInput.files = dt.files;
+
+        if (livePhotoPreview) {
+            livePhotoPreview.src = URL.createObjectURL(file);
+            livePhotoPreview.hidden = false;
+        }
+        captureLiveLocation("camera_live_gps");
+    }
+
+    openCameraBtn.addEventListener("click", async function () {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            cameraFallbackInput.click();
+            return;
+        }
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: "environment" } },
+                audio: false
+            });
+            cameraStream.srcObject = mediaStream;
+            cameraBox.hidden = false;
+        } catch (err) {
+            console.warn("Live camera unavailable, falling back to device capture:", err);
+            cameraFallbackInput.click();
+        }
+    });
+
+    snapPhotoBtn.addEventListener("click", function () {
+        if (!cameraStream.videoWidth) return;
+        cameraCanvas.width = cameraStream.videoWidth;
+        cameraCanvas.height = cameraStream.videoHeight;
+        cameraCanvas.getContext("2d").drawImage(cameraStream, 0, 0);
+
+        cameraCanvas.toBlob(function (blob) {
+            if (!blob) return;
+            const file = new File([blob], `live_issue_${Date.now()}.jpg`, { type: "image/jpeg" });
+            stopCameraStream();
+            applyCapturedFile(file);
+        }, "image/jpeg", 0.9);
+    });
+
+    closeCameraBtn.addEventListener("click", stopCameraStream);
+
+    cameraFallbackInput.addEventListener("change", function () {
+        const file = cameraFallbackInput.files && cameraFallbackInput.files[0];
+        if (!file) return;
+        applyCapturedFile(file);
     });
 
     setTimeout(function () { map.invalidateSize(); }, 250);
