@@ -193,6 +193,12 @@ document.addEventListener("DOMContentLoaded", function () {
             addText(
                 popup,
                 "p",
+                `Ward: ${complaint.ward || "Kalaburagi"}${complaint.address ? " · " + complaint.address : ""}`
+            );
+
+            addText(
+                popup,
+                "p",
                 `Status: ${complaint.status}`
             );
 
