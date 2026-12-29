@@ -7,16 +7,18 @@ from werkzeug.utils import secure_filename
 from functools import wraps
 from pathlib import Path
 from io import StringIO
-import sqlite3
+from datetime import datetime
 import os
 import uuid
 import csv
+
+from pymongo import MongoClient, ReturnDocument, DESCENDING
+from pymongo.errors import DuplicateKeyError
 
 from geotag import extract_exif_gps, stamp_geotag_watermark
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE = BASE_DIR / "database.db"
 
 UPLOAD_FOLDER = BASE_DIR / "static" / "uploads"
 UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
@@ -41,6 +43,9 @@ COMPLAINT_STATUSES = {
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip()
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
+MONGO_URI = os.environ.get("MONGO_URI", "mongodb://localhost:27017/")
+MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "clean_city_kalaburagi")
+
 app = Flask(__name__)
 
 app.secret_key = os.environ.get(
@@ -55,70 +60,31 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax"
 )
 
-
-def get_db_connection():
-    db = sqlite3.connect(str(DATABASE))
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys = ON")
-    return db
+client = MongoClient(MONGO_URI)
+mongo_db = client[MONGO_DB_NAME]
+users_col = mongo_db["users"]
+complaints_col = mongo_db["complaints"]
+counters_col = mongo_db["counters"]
 
 
 def create_database():
-    """Create missing tables and add missing optional columns."""
-    db = get_db_connection()
-    try:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                password TEXT NOT NULL
-            )
-        """)
+    """Ensure MongoDB indexes exist and verify connection."""
+    client.admin.command("ping")
+    users_col.create_index("email", unique=True)
+    users_col.create_index("id", unique=True)
+    complaints_col.create_index("id", unique=True)
+    complaints_col.create_index([("user_id", 1), ("id", -1)])
 
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS complaints (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                category TEXT NOT NULL,
-                description TEXT NOT NULL,
-                photo TEXT NOT NULL,
-                location TEXT NOT NULL,
-                ward TEXT DEFAULT '',
-                address TEXT DEFAULT '',
-                geo_source TEXT DEFAULT 'map_pin',
-                status TEXT DEFAULT 'Pending',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id) REFERENCES users(id)
-            )
-        """)
 
-        columns = {
-            row["name"]
-            for row in db.execute("PRAGMA table_info(complaints)").fetchall()
-        }
-
-        migrations = {
-            "status": "ALTER TABLE complaints ADD COLUMN status TEXT DEFAULT 'Pending'",
-            "created_at": "ALTER TABLE complaints ADD COLUMN created_at TIMESTAMP",
-            "ward": "ALTER TABLE complaints ADD COLUMN ward TEXT DEFAULT ''",
-            "address": "ALTER TABLE complaints ADD COLUMN address TEXT DEFAULT ''",
-            "geo_source": "ALTER TABLE complaints ADD COLUMN geo_source TEXT DEFAULT 'map_pin'",
-        }
-
-        for col, sql in migrations.items():
-            if col not in columns:
-                db.execute(sql)
-
-        db.execute("""
-            UPDATE complaints
-            SET created_at = CURRENT_TIMESTAMP
-            WHERE created_at IS NULL
-        """)
-
-        db.commit()
-    finally:
-        db.close()
+def get_next_sequence(name):
+    """Generate an auto-incrementing integer ID for users or complaints."""
+    doc = counters_col.find_one_and_update(
+        {"_id": name},
+        {"$inc": {"seq": 1}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER
+    )
+    return int(doc["seq"])
 
 
 def citizen_required(function):
@@ -145,25 +111,44 @@ def account_redirect(role="citizen", mode="login"):
     return redirect(url_for("account", role=role, mode=mode))
 
 
-def get_statistics(db):
+def get_statistics():
+    total = complaints_col.count_documents({})
+    pending = complaints_col.count_documents({"status": "Pending"})
+    progress = complaints_col.count_documents({"status": "In Progress"})
+    resolved = complaints_col.count_documents({"status": "Resolved"})
+
+    categories = list(complaints_col.aggregate([
+        {"$group": {"_id": "$category", "count": {"$sum": 1}}},
+        {"$project": {"_id": 0, "category": "$_id", "count": 1}},
+        {"$sort": {"count": -1}}
+    ]))
+
     return {
-        "total": db.execute("SELECT COUNT(*) FROM complaints").fetchone()[0],
-        "pending": db.execute(
-            "SELECT COUNT(*) FROM complaints WHERE status='Pending'"
-        ).fetchone()[0],
-        "progress": db.execute(
-            "SELECT COUNT(*) FROM complaints WHERE status='In Progress'"
-        ).fetchone()[0],
-        "resolved": db.execute(
-            "SELECT COUNT(*) FROM complaints WHERE status='Resolved'"
-        ).fetchone()[0],
-        "categories": db.execute("""
-            SELECT category, COUNT(*) AS count
-            FROM complaints
-            GROUP BY category
-            ORDER BY count DESC
-        """).fetchall()
+        "total": total,
+        "pending": pending,
+        "progress": progress,
+        "resolved": resolved,
+        "categories": categories
     }
+
+
+def fetch_complaints_with_users():
+    """Return complaints joined with citizen name & email, newest first."""
+    complaints = list(
+        complaints_col.find({}, {"_id": 0}).sort([("created_at", DESCENDING), ("id", DESCENDING)])
+    )
+    user_ids = list({c.get("user_id") for c in complaints if c.get("user_id") is not None})
+    users_by_id = {
+        u["id"]: u
+        for u in users_col.find({"id": {"$in": user_ids}}, {"_id": 0, "id": 1, "name": 1, "email": 1})
+    }
+
+    for c in complaints:
+        user = users_by_id.get(c.get("user_id"), {})
+        c["user_name"] = user.get("name", "Citizen")
+        c["user_email"] = user.get("email", "")
+
+    return complaints
 
 
 @app.route("/")
@@ -222,33 +207,25 @@ def account():
                 )
                 return account_redirect(mode="register")
 
-            db = get_db_connection()
             try:
-                db.execute(
-                    "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-                    (name, email, generate_password_hash(password))
-                )
-                db.commit()
+                user_id = get_next_sequence("users")
+                users_col.insert_one({
+                    "id": user_id,
+                    "name": name,
+                    "email": email,
+                    "password": generate_password_hash(password),
+                    "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                })
                 flash("Account created. Please log in.", "success")
                 return account_redirect()
-            except sqlite3.IntegrityError:
+            except DuplicateKeyError:
                 flash("This email is already registered.", "error")
                 return account_redirect(mode="register")
-            finally:
-                db.close()
 
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
-        db = get_db_connection()
-        try:
-            user = db.execute(
-                "SELECT * FROM users WHERE email=?",
-                (email,)
-            ).fetchone()
-        finally:
-            db.close()
-
+        user = users_col.find_one({"email": email})
         if user and check_password_hash(user["password"], password):
             session.clear()
             session["user_id"] = user["id"]
@@ -339,7 +316,6 @@ def report():
         safe_name = secure_filename(photo.filename)
         filename = f"{uuid.uuid4().hex}_{safe_name}"
         path = UPLOAD_FOLDER / filename
-        db = None
 
         try:
             photo.save(path)
@@ -353,34 +329,26 @@ def report():
                 except Exception:
                     app.logger.warning("Could not stamp watermark on %s", path)
 
-            db = get_db_connection()
-            db.execute(
-                """
-                INSERT INTO complaints
-                (user_id, category, description, photo, location, ward, address, geo_source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    session["user_id"],
-                    category,
-                    description,
-                    filename,
-                    location,
-                    ward,
-                    address,
-                    geo_source
-                )
-            )
-            db.commit()
+            complaint_id = get_next_sequence("complaints")
+            complaints_col.insert_one({
+                "id": complaint_id,
+                "user_id": session["user_id"],
+                "category": category,
+                "description": description,
+                "photo": filename,
+                "location": location,
+                "ward": ward,
+                "address": address,
+                "geo_source": geo_source,
+                "status": "Pending",
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            })
         except Exception:
             if path.exists():
                 path.unlink()
             app.logger.exception("Complaint submission failed")
             flash("Could not submit the complaint. Please try again.", "error")
             return redirect(url_for("report"))
-        finally:
-            if db:
-                db.close()
 
         flash("Your geo-tagged complaint has been submitted successfully.", "success")
         return redirect(url_for("my_complaints"))
@@ -391,19 +359,12 @@ def report():
 @app.route("/my-complaints")
 @citizen_required
 def my_complaints():
-    db = get_db_connection()
-    try:
-        complaints = db.execute(
-            """
-            SELECT *
-            FROM complaints
-            WHERE user_id=?
-            ORDER BY created_at DESC, id DESC
-            """,
-            (session["user_id"],)
-        ).fetchall()
-    finally:
-        db.close()
+    complaints = list(
+        complaints_col.find(
+            {"user_id": session["user_id"]},
+            {"_id": 0}
+        ).sort([("created_at", DESCENDING), ("id", DESCENDING)])
+    )
 
     return render_template(
         "my_complaints.html",
@@ -415,27 +376,13 @@ def my_complaints():
 @app.route("/admin")
 @admin_required
 def admin_dashboard():
-    db = get_db_connection()
-    try:
-        complaints = db.execute(
-            """
-            SELECT
-                c.*,
-                u.name AS user_name,
-                u.email AS user_email
-            FROM complaints c
-            JOIN users u ON c.user_id = u.id
-            ORDER BY c.created_at DESC, c.id DESC
-            """
-        ).fetchall()
-        stats = get_statistics(db)
-    finally:
-        db.close()
+    complaints = fetch_complaints_with_users()
+    stats = get_statistics()
 
     return render_template(
         "admin.html",
         complaints=complaints,
-        complaints_json=[dict(c) for c in complaints],
+        complaints_json=complaints,
         total_complaints=stats["total"],
         pending_complaints=stats["pending"],
         progress_complaints=stats["progress"],
@@ -448,26 +395,12 @@ def admin_dashboard():
 @app.route("/api/complaints")
 @admin_required
 def api_complaints():
-    db = get_db_connection()
-    try:
-        complaints = db.execute(
-            """
-            SELECT
-                c.*,
-                u.name AS user_name,
-                u.email AS user_email
-            FROM complaints c
-            JOIN users u ON c.user_id = u.id
-            ORDER BY c.created_at DESC, c.id DESC
-            """
-        ).fetchall()
-        stats = get_statistics(db)
-    finally:
-        db.close()
+    complaints = fetch_complaints_with_users()
+    stats = get_statistics()
 
     return jsonify({
-        "complaints": [dict(c) for c in complaints],
-        "categories": [dict(cat) for cat in stats["categories"]],
+        "complaints": complaints,
+        "categories": stats["categories"],
         "stats": {
             key: stats[key]
             for key in ("total", "pending", "progress", "resolved")
@@ -483,18 +416,12 @@ def update_status(complaint_id):
         flash("Invalid complaint status.", "error")
         return redirect(url_for("admin_dashboard"))
 
-    db = get_db_connection()
-    try:
-        cursor = db.execute(
-            "UPDATE complaints SET status=? WHERE id=?",
-            (status, complaint_id)
-        )
-        db.commit()
-        changed = cursor.rowcount
-    finally:
-        db.close()
+    result = complaints_col.update_one(
+        {"id": complaint_id},
+        {"$set": {"status": status}}
+    )
 
-    if changed:
+    if result.matched_count:
         flash(f"Complaint #{complaint_id} updated.", "success")
     else:
         flash("Complaint not found.", "error")
@@ -505,22 +432,15 @@ def update_status(complaint_id):
 @app.route("/delete-complaint/<int:complaint_id>", methods=["POST"])
 @admin_required
 def delete_complaint(complaint_id):
-    db = get_db_connection()
-    try:
-        complaint = db.execute(
-            "SELECT photo FROM complaints WHERE id=?",
-            (complaint_id,)
-        ).fetchone()
-        if not complaint:
-            flash("Complaint not found.", "error")
-            return redirect(url_for("admin_dashboard"))
+    complaint = complaints_col.find_one_and_delete(
+        {"id": complaint_id},
+        projection={"_id": 0, "photo": 1}
+    )
+    if not complaint:
+        flash("Complaint not found.", "error")
+        return redirect(url_for("admin_dashboard"))
 
-        db.execute("DELETE FROM complaints WHERE id=?", (complaint_id,))
-        db.commit()
-    finally:
-        db.close()
-
-    if complaint["photo"]:
+    if complaint.get("photo"):
         filename = secure_filename(complaint["photo"])
         photo_path = UPLOAD_FOLDER / filename
         try:
@@ -536,29 +456,7 @@ def delete_complaint(complaint_id):
 @app.route("/admin/export.csv")
 @admin_required
 def export_complaints_csv():
-    db = get_db_connection()
-    try:
-        complaints = db.execute(
-            """
-            SELECT
-                c.id,
-                c.category,
-                c.description,
-                c.location,
-                c.ward,
-                c.address,
-                c.geo_source,
-                c.status,
-                c.created_at,
-                u.name AS user_name,
-                u.email AS user_email
-            FROM complaints c
-            JOIN users u ON c.user_id = u.id
-            ORDER BY c.created_at DESC
-            """
-        ).fetchall()
-    finally:
-        db.close()
+    complaints = fetch_complaints_with_users()
 
     output = StringIO()
     writer = csv.writer(output)
@@ -569,9 +467,10 @@ def export_complaints_csv():
     ])
     for c in complaints:
         writer.writerow([
-            c["id"], c["category"], c["description"], c["location"],
-            c["ward"], c["address"], c["geo_source"], c["status"],
-            c["created_at"], c["user_name"], c["user_email"]
+            c.get("id", ""), c.get("category", ""), c.get("description", ""),
+            c.get("location", ""), c.get("ward", ""), c.get("address", ""),
+            c.get("geo_source", ""), c.get("status", ""), c.get("created_at", ""),
+            c.get("user_name", ""), c.get("user_email", "")
         ])
 
     return Response(
@@ -592,8 +491,8 @@ def file_too_large(error):
 if __name__ == "__main__":
     create_database()
     print("------------------------------------")
-    print("CLEAN CITY - KALABURAGI")
-    print("Database ready.")
+    print("CLEAN CITY - KALABURAGI (MongoDB)")
+    print(f"Database ready: {MONGO_DB_NAME}")
     print("Open: http://127.0.0.1:5000")
     print("------------------------------------")
     app.run(host="127.0.0.1", port=5000, debug=True)
