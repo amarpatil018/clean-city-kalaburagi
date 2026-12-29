@@ -8,6 +8,7 @@ from functools import wraps
 from pathlib import Path
 from io import StringIO
 from datetime import datetime
+import math
 import os
 import uuid
 import csv
@@ -39,6 +40,15 @@ COMPLAINT_STATUSES = {
     "In Progress",
     "Resolved"
 }
+
+COMPLAINT_PRIORITIES = {
+    "Normal",
+    "High",
+    "Urgent"
+}
+
+OVERDUE_HOURS = 48
+NEARBY_RADIUS_METERS = 50.0
 
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip()
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
@@ -85,6 +95,52 @@ def get_next_sequence(name):
         return_document=ReturnDocument.AFTER
     )
     return int(doc["seq"])
+
+
+def haversine_meters(lat1, lng1, lat2, lng2):
+    """Return distance in meters between two GPS coordinates."""
+    r = 6371000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lng2 - lng1)
+    a = (
+        math.sin(dphi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * (math.sin(dlambda / 2.0) ** 2)
+    )
+    return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+
+def parse_lat_lng(location_str):
+    try:
+        parts = [p.strip() for p in str(location_str or "").split(",", 1)]
+        if len(parts) != 2:
+            return None
+        return float(parts[0]), float(parts[1])
+    except (ValueError, TypeError):
+        return None
+
+
+def enrich_complaint(c):
+    """Compute overdue status, hours open, upvotes, and defaults."""
+    c.setdefault("priority", "Normal")
+    c.setdefault("admin_remark", "")
+    c.setdefault("resolved_photo", "")
+    c.setdefault("upvoter_ids", [])
+    c["upvotes"] = int(c.get("upvotes") or len(c["upvoter_ids"]) or 1)
+    c.setdefault("status_history", [
+        {"status": c.get("status", "Pending"), "remark": "Submitted by citizen", "at": c.get("created_at", "")}
+    ])
+
+    hours_open = 0
+    try:
+        created_dt = datetime.strptime(c.get("created_at", ""), "%Y-%m-%d %H:%M:%S")
+        hours_open = max(0, int((datetime.now() - created_dt).total_seconds() // 3600))
+    except ValueError:
+        hours_open = 0
+
+    c["hours_open"] = hours_open
+    c["is_overdue"] = (c.get("status") == "Pending" and hours_open >= OVERDUE_HOURS)
+    return c
 
 
 def citizen_required(function):
@@ -147,6 +203,7 @@ def fetch_complaints_with_users():
         user = users_by_id.get(c.get("user_id"), {})
         c["user_name"] = user.get("name", "Citizen")
         c["user_email"] = user.get("email", "")
+        enrich_complaint(c)
 
     return complaints
 
@@ -283,6 +340,65 @@ def api_exif_gps():
     return jsonify({"found": True, "lat": lat, "lng": lng})
 
 
+@app.route("/api/nearby-issues")
+@citizen_required
+def api_nearby_issues():
+    try:
+        lat = float(request.args.get("lat", ""))
+        lng = float(request.args.get("lng", ""))
+    except ValueError:
+        return jsonify({"matches": []})
+
+    category = request.args.get("category", "").strip()
+    query = {"status": {"$ne": "Resolved"}}
+    if category in ISSUE_CATEGORIES:
+        query["category"] = category
+
+    matches = []
+    for c in complaints_col.find(query, {"_id": 0}):
+        pt = parse_lat_lng(c.get("location"))
+        if not pt:
+            continue
+        dist = haversine_meters(lat, lng, pt[0], pt[1])
+        if dist <= NEARBY_RADIUS_METERS:
+            enrich_complaint(c)
+            matches.append({
+                "id": c["id"],
+                "category": c["category"],
+                "ward": c.get("ward") or "Kalaburagi",
+                "address": c.get("address") or "",
+                "status": c.get("status", "Pending"),
+                "upvotes": c["upvotes"],
+                "distance_m": round(dist)
+            })
+
+    matches.sort(key=lambda item: item["distance_m"])
+    return jsonify({"matches": matches[:3]})
+
+
+@app.route("/upvote/<int:complaint_id>", methods=["POST"])
+@citizen_required
+def upvote_complaint(complaint_id):
+    uid = session["user_id"]
+    doc = complaints_col.find_one({"id": complaint_id}, {"_id": 0, "upvoter_ids": 1, "upvotes": 1})
+    if not doc:
+        return jsonify({"ok": False, "error": "Complaint not found"}), 404
+
+    upvoters = doc.get("upvoter_ids", [])
+    already = uid in upvoters
+    if not already:
+        upvoters.append(uid)
+        new_count = max(len(upvoters), int(doc.get("upvotes") or 1) + 1)
+        update_fields = {"upvoter_ids": upvoters, "upvotes": new_count}
+        if new_count >= 5:
+            update_fields["priority"] = "High"
+        complaints_col.update_one({"id": complaint_id}, {"$set": update_fields})
+    else:
+        new_count = int(doc.get("upvotes") or len(upvoters) or 1)
+
+    return jsonify({"ok": True, "upvotes": new_count, "already_upvoted": already})
+
+
 @app.route("/report", methods=["GET", "POST"])
 @citizen_required
 def report():
@@ -329,6 +445,7 @@ def report():
                 except Exception:
                     app.logger.warning("Could not stamp watermark on %s", path)
 
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             complaint_id = get_next_sequence("complaints")
             complaints_col.insert_one({
                 "id": complaint_id,
@@ -336,12 +453,24 @@ def report():
                 "category": category,
                 "description": description,
                 "photo": filename,
+                "resolved_photo": "",
                 "location": location,
                 "ward": ward,
                 "address": address,
                 "geo_source": geo_source,
                 "status": "Pending",
-                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                "priority": "Normal",
+                "admin_remark": "",
+                "upvotes": 1,
+                "upvoter_ids": [session["user_id"]],
+                "status_history": [
+                    {
+                        "status": "Pending",
+                        "remark": "Geo-tagged report submitted by citizen.",
+                        "at": now_str
+                    }
+                ],
+                "created_at": now_str
             })
         except Exception:
             if path.exists():
@@ -365,6 +494,8 @@ def my_complaints():
             {"_id": 0}
         ).sort([("created_at", DESCENDING), ("id", DESCENDING)])
     )
+    for c in complaints:
+        enrich_complaint(c)
 
     return render_template(
         "my_complaints.html",
@@ -378,6 +509,7 @@ def my_complaints():
 def admin_dashboard():
     complaints = fetch_complaints_with_users()
     stats = get_statistics()
+    overdue_count = sum(1 for c in complaints if c.get("is_overdue"))
 
     return render_template(
         "admin.html",
@@ -387,6 +519,7 @@ def admin_dashboard():
         pending_complaints=stats["pending"],
         progress_complaints=stats["progress"],
         resolved_complaints=stats["resolved"],
+        overdue_complaints=overdue_count,
         category_stats=stats["categories"],
         admin_username=session.get("admin_username", ADMIN_USERNAME)
     )
@@ -416,9 +549,43 @@ def update_status(complaint_id):
         flash("Invalid complaint status.", "error")
         return redirect(url_for("admin_dashboard"))
 
+    priority = request.form.get("priority", "Normal").strip()
+    if priority not in COMPLAINT_PRIORITIES:
+        priority = "Normal"
+
+    admin_remark = request.form.get("admin_remark", "").strip()[:300]
+    update_fields = {
+        "status": status,
+        "priority": priority,
+    }
+    if admin_remark:
+        update_fields["admin_remark"] = admin_remark
+
+    resolved_photo = request.files.get("resolved_photo")
+    if resolved_photo and resolved_photo.filename:
+        ext = (
+            resolved_photo.filename.rsplit(".", 1)[-1].lower()
+            if "." in resolved_photo.filename
+            else ""
+        )
+        if ext in ALLOWED_EXTENSIONS:
+            safe_name = secure_filename(resolved_photo.filename)
+            after_name = f"resolved_{uuid.uuid4().hex}_{safe_name}"
+            resolved_photo.save(UPLOAD_FOLDER / after_name)
+            update_fields["resolved_photo"] = after_name
+
+    history_entry = {
+        "status": status,
+        "remark": admin_remark or f"Status updated to {status}.",
+        "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    }
+
     result = complaints_col.update_one(
         {"id": complaint_id},
-        {"$set": {"status": status}}
+        {
+            "$set": update_fields,
+            "$push": {"status_history": history_entry}
+        }
     )
 
     if result.matched_count:
@@ -434,20 +601,21 @@ def update_status(complaint_id):
 def delete_complaint(complaint_id):
     complaint = complaints_col.find_one_and_delete(
         {"id": complaint_id},
-        projection={"_id": 0, "photo": 1}
+        projection={"_id": 0, "photo": 1, "resolved_photo": 1}
     )
     if not complaint:
         flash("Complaint not found.", "error")
         return redirect(url_for("admin_dashboard"))
 
-    if complaint.get("photo"):
-        filename = secure_filename(complaint["photo"])
-        photo_path = UPLOAD_FOLDER / filename
-        try:
-            if photo_path.exists():
-                photo_path.unlink()
-        except OSError:
-            app.logger.warning("Could not remove image %s", photo_path)
+    for field in ("photo", "resolved_photo"):
+        if complaint.get(field):
+            filename = secure_filename(complaint[field])
+            photo_path = UPLOAD_FOLDER / filename
+            try:
+                if photo_path.exists():
+                    photo_path.unlink()
+            except OSError:
+                app.logger.warning("Could not remove image %s", photo_path)
 
     flash(f"Complaint #{complaint_id} deleted.", "success")
     return redirect(url_for("admin_dashboard"))
@@ -462,14 +630,16 @@ def export_complaints_csv():
     writer = csv.writer(output)
     writer.writerow([
         "ID", "Category", "Description", "Location", "Ward",
-        "Address", "Geo Source", "Status", "Created At",
-        "Citizen Name", "Citizen Email"
+        "Address", "Geo Source", "Status", "Priority", "Upvotes",
+        "Overdue", "Admin Remark", "Created At", "Citizen Name", "Citizen Email"
     ])
     for c in complaints:
         writer.writerow([
             c.get("id", ""), c.get("category", ""), c.get("description", ""),
             c.get("location", ""), c.get("ward", ""), c.get("address", ""),
-            c.get("geo_source", ""), c.get("status", ""), c.get("created_at", ""),
+            c.get("geo_source", ""), c.get("status", ""), c.get("priority", "Normal"),
+            c.get("upvotes", 1), "Yes" if c.get("is_overdue") else "No",
+            c.get("admin_remark", ""), c.get("created_at", ""),
             c.get("user_name", ""), c.get("user_email", "")
         ])
 
