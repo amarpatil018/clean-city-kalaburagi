@@ -68,7 +68,7 @@
                 type="search"
                 id="historySearch"
                 class="history-search"
-                placeholder="Search category, location, or description..."
+                placeholder="Search category, ward, street, or description..."
                 aria-label="Search your complaints"
             >
         </div>
@@ -81,7 +81,7 @@
             <article
                 class="history-card"
                 data-status="{{ c.status }}"
-                data-search="{{ (c.id|string ~ ' ' ~ c.category ~ ' ' ~ c.description ~ ' ' ~ c.location)|lower }}"
+                data-search="{{ (c.id|string ~ ' ' ~ c.category ~ ' ' ~ c.description ~ ' ' ~ c.location ~ ' ' ~ (c.ward or '') ~ ' ' ~ (c.address or ''))|lower }}"
             >
 
                 <div class="history-main">
@@ -101,7 +101,9 @@
                     <small class="history-submeta">
                         <span>{{ c.created_at }}</span>
                         <span>·</span>
-                        <span>⌖ {{ c.location }}</span>
+                        <span>⌖ {{ c.ward or 'Kalaburagi' }}{% if c.address %} · {{ c.address }}{% endif %}</span>
+                        <span>·</span>
+                        <span>{{ c.location }} ({{ c.geo_source or 'map_pin' }})</span>
                     </small>
 
                 </div>

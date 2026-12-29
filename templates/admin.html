@@ -159,7 +159,7 @@
             <input
                 type="search"
                 id="searchInput"
-                placeholder="Search category, citizen or description..."
+                placeholder="Search category, ward, citizen or description..."
             >
 
             <select id="tableStatus">
@@ -176,9 +176,10 @@
             <table>
                 <thead>
                     <tr>
+                        <th>Photo</th>
                         <th>Report</th>
                         <th>Citizen</th>
-                        <th>Location</th>
+                        <th>Ward &amp; Geo-Tag</th>
                         <th>Status</th>
                         <th>Update</th>
                         <th>Action</th>
@@ -191,6 +192,14 @@
 
                         <tr>
                             <td>
+                                {% if c.photo %}
+                                    <a href="{{ url_for('static', filename='uploads/' ~ c.photo) }}" target="_blank" rel="noopener noreferrer">
+                                        <img src="{{ url_for('static', filename='uploads/' ~ c.photo) }}" alt="Complaint #{{ c.id }}" style="width:64px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #e2e8e4;">
+                                    </a>
+                                {% endif %}
+                            </td>
+
+                            <td>
                                 <b>#{{ c.id }} · {{ c.category }}</b>
                                 <small>{{ c.description }}</small>
                                 <small>{{ c.created_at }}</small>
@@ -201,7 +210,11 @@
                                 <small>{{ c.user_email }}</small>
                             </td>
 
-                            <td>{{ c.location }}</td>
+                            <td>
+                                <b>{{ c.ward or 'Kalaburagi' }}</b>
+                                {% if c.address %}<small>{{ c.address }}</small>{% endif %}
+                                <small>{{ c.location }}</small>
+                            </td>
 
                             <td>
                                 <span class="status status-{{ c.status|lower|replace(' ', '-') }}">
@@ -253,7 +266,7 @@
                     {% else %}
 
                         <tr>
-                            <td colspan="6" class="no-results">
+                            <td colspan="7" class="no-results">
                                 No complaints have been submitted yet.
                             </td>
                         </tr>

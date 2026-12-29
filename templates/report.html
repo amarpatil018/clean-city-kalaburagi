@@ -4,14 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Report an Issue | Clean City</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
-
-    <link rel="stylesheet"
-          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
-
 <body>
 
 <header class="site-header">
@@ -19,7 +14,6 @@
         <span class="brand-mark">✳</span>
         <span><b>CLEAN CITY</b><small>KALABURAGI</small></span>
     </a>
-
     <nav>
         <a href="{{ url_for('home') }}">Home</a>
         <a href="{{ url_for('my_complaints') }}">My complaints</a>
@@ -28,13 +22,12 @@
 </header>
 
 <main class="form-page">
-
     <div class="page-intro">
         <span class="eyebrow">MAKE YOUR CITY BETTER</span>
-        <h1>Report an <em>issue.</em></h1>
+        <h1>Report a geo-tagged <em>issue.</em></h1>
         <p>
-            Share the details below. Your location helps the right team
-            understand where support is needed.
+            Upload a photo to auto-detect GPS coordinates, stamp location metadata,
+            and confirm the Kalaburagi ward pin.
         </p>
     </div>
 
@@ -44,15 +37,10 @@
         {% endfor %}
     {% endwith %}
 
-    <form class="report-form"
-          method="POST"
-          enctype="multipart/form-data">
-
+    <form class="report-form" method="POST" enctype="multipart/form-data">
         <div class="form-grid">
-
             <div>
                 <label for="category">Issue category</label>
-
                 <select id="category" name="category" required>
                     <option value="">Choose a category</option>
                     <option value="Pothole">Pothole</option>
@@ -66,7 +54,6 @@
 
             <div>
                 <label for="photo">Upload a photo</label>
-
                 <input
                     id="photo"
                     type="file"
@@ -74,16 +61,18 @@
                     accept="image/png,image/jpeg,image/gif,image/webp"
                     required
                 >
-
                 <small class="help">
-                    PNG, JPG, GIF or WEBP · Maximum 8 MB
+                    PNG, JPG, GIF or WEBP · Max 8 MB · EXIF GPS auto-detected
                 </small>
             </div>
-
         </div>
 
-        <label for="description">Describe the issue</label>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;cursor:pointer;">
+            <input type="checkbox" name="stamp_photo" value="1" checked style="width:auto;">
+            <span>Stamp GPS coordinates, ward, and timestamp onto photo</span>
+        </label>
 
+        <label for="description">Describe the issue</label>
         <textarea
             id="description"
             name="description"
@@ -93,131 +82,139 @@
             required
         ></textarea>
 
+        <div class="form-grid">
+            <div>
+                <label for="ward">Ward / Area</label>
+                <input id="ward" name="ward" type="text" maxlength="120" placeholder="Auto-detected from pin (e.g. Station Bazaar)">
+            </div>
+            <div>
+                <label for="address">Street / Landmark</label>
+                <input id="address" name="address" type="text" maxlength="240" placeholder="Auto-resolved from map pin">
+            </div>
+        </div>
+
         <div class="location-heading">
             <div>
                 <label>Pin the issue location</label>
                 <small class="help">
-                    Use your current location or click the map to place the pin.
+                    Auto-pins from photo EXIF if available, or use GPS / click the map.
                 </small>
             </div>
-
-            <button class="btn btn-outline"
-                    type="button"
-                    id="locateBtn">
+            <button class="btn btn-outline" type="button" id="locateBtn">
                 ◎ Use my location
             </button>
         </div>
 
-        <input
-            type="hidden"
-            id="location"
-            name="location"
-            required
-        >
+        <input type="hidden" id="location" name="location" required>
+        <input type="hidden" id="geo_source" name="geo_source" value="map_pin">
 
         <div id="report-map" class="report-map"></div>
-
-        <p id="location-status" class="help">
-            No location selected yet.
-        </p>
+        <p id="location-status" class="help">No location selected yet.</p>
 
         <button class="btn btn-primary" type="submit">
-            Submit complaint <span>→</span>
+            Submit geo-tagged complaint <span>→</span>
         </button>
-
     </form>
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
 <script>
     const center = [17.3297, 76.8343];
-
     const map = L.map("report-map").setView(center, 13);
 
-    L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            maxZoom: 19,
-            attribution: "© OpenStreetMap contributors"
-        }
-    ).addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap contributors"
+    }).addTo(map);
 
     let marker = null;
-
     const locationInput = document.getElementById("location");
     const locationMessage = document.getElementById("location-status");
+    const photoInput = document.getElementById("photo");
+    const wardInput = document.getElementById("ward");
+    const addressInput = document.getElementById("address");
+    const geoSourceInput = document.getElementById("geo_source");
 
-    function setPin(latlng) {
+    async function lookupWardAndAddress(lat, lng) {
+        try {
+            const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`;
+            const res = await fetch(url, { headers: { "Accept": "application/json" } });
+            if (!res.ok) return;
+            const data = await res.json();
+            const addr = data.address || {};
+            const road = addr.road || addr.neighbourhood || addr.suburb || "";
+            const area = addr.suburb || addr.city_district || addr.city || "Kalaburagi";
+            if (wardInput) wardInput.value = area;
+            if (addressInput) addressInput.value = [road, area, "Kalaburagi"].filter(Boolean).join(", ");
+        } catch (err) {
+            console.warn("Reverse geocode unavailable:", err);
+        }
+    }
 
+    function setPin(latlng, sourceLabel = "map_pin") {
         if (marker) {
             marker.setLatLng(latlng);
         } else {
-            marker = L.marker(latlng, {
-                draggable: true
-            }).addTo(map);
-
+            marker = L.marker(latlng, { draggable: true }).addTo(map);
             marker.on("dragend", function () {
-                setPin(marker.getLatLng());
+                setPin(marker.getLatLng(), "map_pin");
             });
         }
 
-        locationInput.value =
-            latlng.lat.toFixed(6) + "," +
-            latlng.lng.toFixed(6);
-
-        locationMessage.textContent =
-            "Selected: " + locationInput.value;
+        locationInput.value = latlng.lat.toFixed(6) + "," + latlng.lng.toFixed(6);
+        if (geoSourceInput) geoSourceInput.value = sourceLabel;
+        locationMessage.textContent = "Selected: " + locationInput.value + " (" + sourceLabel + ")";
+        lookupWardAndAddress(latlng.lat, latlng.lng);
     }
 
     map.on("click", function (event) {
-        setPin(event.latlng);
+        setPin(event.latlng, "map_pin");
     });
 
-    document.getElementById("locateBtn").addEventListener(
-        "click",
-        function () {
+    photoInput.addEventListener("change", async function () {
+        const file = photoInput.files && photoInput.files[0];
+        if (!file) return;
 
-            if (!navigator.geolocation) {
-                locationMessage.textContent =
-                    "Location is not supported by this browser.";
-                return;
+        const formData = new FormData();
+        formData.append("photo", file);
+
+        try {
+            const res = await fetch("{{ url_for('api_exif_gps') }}", {
+                method: "POST",
+                body: formData
+            });
+            const data = await res.json();
+            if (data.found) {
+                const point = L.latLng(data.lat, data.lng);
+                map.setView(point, 17);
+                setPin(point, "exif_gps");
+                locationMessage.textContent = "Auto-pinned from photo EXIF: " + locationInput.value;
             }
-
-            locationMessage.textContent =
-                "Finding your location…";
-
-            navigator.geolocation.getCurrentPosition(
-                function (position) {
-
-                    const point = [
-                        position.coords.latitude,
-                        position.coords.longitude
-                    ];
-
-                    map.setView(point, 17);
-
-                    setPin(L.latLng(point[0], point[1]));
-                },
-
-                function () {
-
-                    locationMessage.textContent =
-                        "Could not access location. Allow location permission or click the map.";
-                },
-
-                {
-                    enableHighAccuracy: true,
-                    timeout: 12000
-                }
-            );
+        } catch (err) {
+            console.warn("EXIF lookup failed:", err);
         }
-    );
+    });
 
-    setTimeout(function () {
-        map.invalidateSize();
-    }, 250);
+    document.getElementById("locateBtn").addEventListener("click", function () {
+        if (!navigator.geolocation) {
+            locationMessage.textContent = "Location is not supported by this browser.";
+            return;
+        }
+        locationMessage.textContent = "Finding your location…";
+        navigator.geolocation.getCurrentPosition(
+            function (position) {
+                const point = [position.coords.latitude, position.coords.longitude];
+                map.setView(point, 17);
+                setPin(L.latLng(point[0], point[1]), "browser_gps");
+            },
+            function () {
+                locationMessage.textContent = "Could not access location. Allow permission or click the map.";
+            },
+            { enableHighAccuracy: true, timeout: 12000 }
+        );
+    });
+
+    setTimeout(function () { map.invalidateSize(); }, 250);
 </script>
-
 </body>
 </html>
