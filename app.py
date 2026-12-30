@@ -482,7 +482,41 @@ def report():
         flash("Your geo-tagged complaint has been submitted successfully.", "success")
         return redirect(url_for("my_complaints"))
 
-    return render_template("report.html")
+    return render_template(
+        "report.html",
+        prefill_ward=request.args.get("ward", "").strip()[:120],
+        prefill_category=request.args.get("category", "").strip()
+    )
+
+
+@app.route("/scan")
+def scan_qr():
+    return render_template("scan.html")
+
+
+@app.route("/qr.png")
+def website_qr_png():
+    import qrcode
+    from io import BytesIO
+
+    ward = request.args.get("ward", "").strip()
+    category = request.args.get("category", "").strip()
+    target = url_for("report", _external=True)
+    params = []
+    if ward:
+        from urllib.parse import quote_plus
+        params.append(f"ward={quote_plus(ward)}")
+    if category in ISSUE_CATEGORIES:
+        from urllib.parse import quote_plus
+        params.append(f"category={quote_plus(category)}")
+    if params:
+        target = f"{target}?{'&'.join(params)}"
+
+    img = qrcode.make(target)
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return Response(buf.getvalue(), mimetype="image/png")
 
 
 @app.route("/my-complaints")
@@ -658,8 +692,13 @@ def file_too_large(error):
     return redirect(url_for("report"))
 
 
-if __name__ == "__main__":
+try:
     create_database()
+except Exception as exc:
+    app.logger.warning("Database initialization deferred: %s", exc)
+
+
+if __name__ == "__main__":
     print("------------------------------------")
     print("CLEAN CITY - KALABURAGI (MongoDB)")
     print(f"Database ready: {MONGO_DB_NAME}")
